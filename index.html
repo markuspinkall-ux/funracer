@@ -59,7 +59,7 @@ body{background:#000}
     <button id="neu" class="gewaehlt">Neues Spiel</button>
     <button id="einstBtn">Einstellungen</button>
   </div>
-  <div id="tasten">Linker Stick: laufen · Lauf zu einem Schild und hau mit Ⓧ (Schlag) oder Ⓑ (Kick) dagegen · am Handy: Schild antippen</div>
+  <div id="tasten">Linker Stick: laufen · Lauf zu einem Schild und hau mit Ⓧ (Schlag) oder Ⓑ (Kick) dagegen</div>
 </div>
 <button id="zahnrad" class="hide" title="Einstellungen">⚙ Einstellungen</button>
 <div id="msg"></div>
@@ -330,7 +330,7 @@ body{background:#000}
       <div class="reihe"><button id="spVoll">Vollbild einschalten</button><button id="spTon">Ton ausschalten</button></div>
       <label class="reihe">Musiklautstärke <input id="spMusik" type="range" min="0" max="1" step="0.05"> <span id="spMusikWert"></span></label>
       <h3>Steuerung</h3>
-      <div class="tabs"><button data-st="pad" class="an">Xbox-Controller</button><button data-st="tasten">Tastatur &amp; Maus</button><button data-st="touch">Handy</button></div>
+      <div class="tabs"><button data-st="pad" class="an">Xbox-Controller</button><button data-st="tasten">Tastatur &amp; Maus</button></div>
       <div id="stInhalt"></div>
       <div id="spAdmin" class="hide"><h3>Spiel bearbeiten</h3><p class="hinweis">Nur für dich als Admin: Grafiken, Fahrer, Musik, Streckenbau, Server.</p><button id="spAdminBtn">Admin-Einstellungen öffnen</button></div>
     </div>
@@ -647,7 +647,10 @@ function parseGLB(buf) {
     // Texturen über <img> statt fetch laden (funktioniert auch in der Vorschau)
     const cib = window.createImageBitmap;
     try { window.createImageBitmap = undefined; } catch (e) {}
-    try { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); l.parse(buf, '', res, rej); } catch (e) { rej(e); }
+    // Viele KI-generierte Modelle lassen „metallisch“ weg – laut glTF heißt das 100 % Metall, und ohne
+    // Spiegelumgebung wird das Modell fast schwarz. Volles Metall ohne Metall-Textur gilt daher als nicht metallisch.
+    const fertig = g => { g.scene.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) if (m && m.metalness >= 0.99 && !m.metalnessMap) { m.metalness = 0; m.roughness = Math.min(m.roughness, 0.85); } }); res(g); };
+    try { const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder); l.parse(buf, '', fertig, rej); } catch (e) { rej(e); }
     try { window.createImageBitmap = cib; } catch (e) {}
   });
 }
@@ -1152,7 +1155,6 @@ canvas.addEventListener('pointerdown', e => {
   if (!fwModus && e.button === 2) { angreifen('schlag'); return; }
   if (!fwModus && e.button === 1) { e.preventDefault(); angreifen('kick'); return; }
   if (e.button !== 0) return;
-  if (schildAntippen(e)) return;   // Antippen/Anklicken eines Menü-Objekts = bestätigen (z. B. am Handy)
   if (fwModus) { const uv = bildUV(e); if (uv) { fwStart = uv; canvas.setPointerCapture(e.pointerId); } return; }
   if (zustand !== 'titel' && zustand !== 'spiel') return;
   strahl(e);
@@ -1376,7 +1378,7 @@ function padKnoepfe(p) {
     if (neu(1) || neu(8)) lobbySchliessen();
   } else if (p && !$('#spEinst').classList.contains('hide')) {
     if (neu(1) || neu(8) || neu(9)) schliesseSpEinst();
-    if (neu(14) || neu(15)) steuerungZeigen(['pad', 'tasten', 'touch'][(['pad', 'tasten', 'touch'].indexOf(stTab) + (neu(15) ? 1 : 2)) % 3]);
+    if (neu(14) || neu(15)) steuerungZeigen(stTab === 'pad' ? 'tasten' : 'pad');
   } else if (p && offen()) {
     if (neu(1) || neu(8)) schliesseEinst();
   } else if (p) {
@@ -1946,11 +1948,9 @@ const STEUERUNG = {
         ['Lobby', [['Steuerkreuz ← →', 'Fahrer wechseln'], ['B / View', 'Lobby schließen']]],
         ['Fahren', [['RT oder A', 'Gas'], ['LT oder B', 'Bremse / rückwärts'], ['Linker Stick', 'Lenken'], ['RB', 'Hüpfen – beim Landen lenken = Driften, loslassen = Mini-Turbo'], ['LB oder X', 'Item benutzen'], ['Menü', 'Pause / zurück']]],
         ['Fenster', [['B / View', 'Einstellungen schließen']]]],
-  tasten: [['Startbildschirm', [['W A S D / Pfeile', 'Figur laufen lassen'], ['Mausklick auf den Boden', 'dorthin laufen'], ['Klick auf ein Menü-Objekt', 'auswählen'], ['Rechte Maustaste', 'Schlag'], ['Mittlere Maustaste', 'Kick'], ['M', 'Ton an / aus']]],
+  tasten: [['Startbildschirm', [['W A S D / Pfeile', 'Figur laufen lassen'], ['Mausklick auf den Boden', 'dorthin laufen'], ['Rechte Maustaste', 'Schlag'], ['Mittlere Maustaste', 'Kick'], ['M', 'Ton an / aus']]],
            ['Lobby', [['← →', 'Fahrer wechseln'], ['Esc', 'Lobby schließen']]],
-           ['Fahren', [['↑ / W', 'Gas'], ['↓ / S', 'Bremse / rückwärts'], ['← → / A D', 'Lenken'], ['Leertaste / Shift', 'Hüpfen & Driften'], ['E / Strg', 'Item benutzen'], ['Esc / P', 'Pause / zurück']]]],
-  touch: [['Startbildschirm', [['Menü-Objekt antippen', 'auswählen'], ['Auf den Boden tippen', 'Figur läuft dorthin']]],
-          ['Lobby', [['Pfeile antippen', 'Fahrer wechseln']]]]
+           ['Fahren', [['↑ / W', 'Gas'], ['↓ / S', 'Bremse / rückwärts'], ['← → / A D', 'Lenken'], ['Leertaste / Shift', 'Hüpfen & Driften'], ['E / Strg', 'Item benutzen'], ['Esc / P', 'Pause / zurück']]]]
 };
 let stTab = 'pad', controllerBildUrl = '';
 async function ladeControllerBild() {
@@ -2514,17 +2514,6 @@ function schildAuswaehlen(sd) {
     if (!schilderSichtbar()) return;
     if (sd.id === 'neu') neuesSpiel(); else oeffneSpEinst();
   }, 350);
-}
-function schildAntippen(e) {
-  if (!schilderSichtbar() || offen()) return false;
-  strahl(e);
-  const ziele = SCHILDER.filter(sd => sd.g && sd.g.visible).map(sd => sd.g);
-  const hit = ray.intersectObjects(ziele, true)[0];
-  if (!hit) return false;
-  const sd = SCHILDER.find(x => { let o = hit.object; while (o) { if (o === x.g) return true; o = o.parent; } return false; });
-  if (!sd) return false;
-  schildAuswaehlen(sd);
-  return true;
 }
 function schildTreffer(art) {
   if (!schilderSichtbar() || offen()) return;
