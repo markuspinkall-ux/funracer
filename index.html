@@ -252,7 +252,7 @@ body{background:#000}
 #sbHinweis{position:fixed;left:10px;right:10px;bottom:10px;background:#0d0b10cc;border-radius:10px;padding:6px 10px;color:#cfc6bb;font-size:12.5px;text-align:center}
 </style>
 <div id="sbUi" class="hide" aria-label="Strecken-Editor">
-  <div id="sbOben"><b>Strecken-Editor</b><select id="sbStrecke" aria-label="Strecke wählen"></select><button id="sbNeu">+ Neue Strecke</button><button id="sbLoeschen" class="rot">Strecke löschen</button><span class="platz"></span><select id="tfGegner" title="Gegner zum Rempeln – sie fahren die gezogene Straße ab" aria-label="Gegner bei der Testfahrt"><option value="0">ohne Gegner</option><option value="3" selected>3 Gegner</option><option value="5">5 Gegner</option></select><select id="tfHilfe" title="Fahrhilfe wie bei Mario Kart: hält dich sanft auf der Strecke" aria-label="Fahrhilfe"><option value="leicht">Fahrhilfe: leicht</option><option value="aus">Fahrhilfe: aus</option></select><button id="tfLos" title="Strecke selbst abfahren">▶ Testfahrt</button><button id="sbZu">Schließen</button></div>
+  <div id="sbOben"><b>Strecken-Editor</b><select id="sbStrecke" aria-label="Strecke wählen"></select><button id="sbNeu">+ Neue Strecke</button><button id="sbLoeschen" class="rot">Strecke löschen</button><button id="sbZurueck" title="Einen Schritt zurück (Strg+Z)">↶ Zurück</button><button id="sbVor" title="Schritt wiederholen (Strg+Y)">↷ Vor</button><button id="sbReset" class="rot" title="Alle Teile und das Gelände dieser Strecke entfernen">Strecke zurücksetzen</button><span class="platz"></span><select id="tfGegner" title="Gegner zum Rempeln – sie fahren die gezogene Straße ab" aria-label="Gegner bei der Testfahrt"><option value="0">ohne Gegner</option><option value="3" selected>3 Gegner</option><option value="5">5 Gegner</option></select><select id="tfHilfe" title="Fahrhilfe wie bei Mario Kart: hält dich sanft auf der Strecke" aria-label="Fahrhilfe"><option value="leicht">Fahrhilfe: leicht</option><option value="aus">Fahrhilfe: aus</option></select><button id="tfLos" title="Strecke selbst abfahren">▶ Testfahrt</button><button id="sbZu">Schließen</button></div>
   <div id="sbPalette"></div>
   <div id="sbSeite"><div id="sbTabs"><button data-tab="objekt">Objekt</button><button data-tab="strecke">Strecke</button><button data-tab="bib">Bibliothek</button><button data-tab="items">Items</button><button data-tab="cups">Cups</button></div><div id="sbInhalt"></div></div>
   <div id="sbHinweis"></div>
@@ -3987,7 +3987,7 @@ async function tfStart() {
   for (let n = 0; n <= anzahlGegner; n++) {
     const spieler = n === anzahlGegner;                      // du startest hinten
     const reihe = Math.floor(n / 3), spalte = n % 3 - 1;
-    const x = st.x - fx * (4 + reihe * 5) + fz * spalte * 4, z = st.z - fz * (4 + reihe * 5) - fx * spalte * 4;
+    const x = st.x - fx * (4 + reihe * 5) + fz * spalte * 6, z = st.z - fz * (4 + reihe * 5) - fx * spalte * 6;
     const farbe = spieler ? (C.kartFarbe || KART_FARBEN[0]) : KART_FARBEN[(n + 1) % KART_FARBEN.length];
     const mod = spieler && vorlage ? glbKart(vorlage, fahrerWahl) : baueKart(farbe);
     mod.g.rotation.order = 'YXZ';
@@ -4239,14 +4239,22 @@ function propellerModell() {
 // ================= STRECKEN-EDITOR (Sandbox, nur für dich) =================
 // Strecken bestehen aus Objekten (Straßenteile, Wände, Hindernisse, Modelle …) und werden in
 // C.strecken gespeichert; Cups in C.cups. Eigene Texturen/GLBs liegen in der Bibliothek.
-const SB_BREITE = 14;
+const SB_BREITE = 26;   // wie Mario Kart 8: gut 12–14 Kartbreiten, Platz zum Überholen und Driften
+const SB_BREITE_ALT = 14, SB_BREITE_STD = SB_BREITE;
 const SB_PALETTE = [
   ['pfad', 'Straße ziehen'], ['gerade', 'Gerade'], ['kurve', 'Kurve'], ['start', 'Start / Ziel'], ['turbo', 'Turbo-Feld'], ['itemreihe', 'Item-Kisten (Reihe)'], ['itemkiste', 'Item-Kiste (einzeln)'],
   ['huegel', 'Hügel / Gelände'], ['see', 'See'], ['block', 'Block'], ['kegel', 'Pylone'], ['reifen', 'Reifenstapel'], ['boden', 'Bodenplatte'], ['wand', 'Wand ziehen']
 ];
 const SB_NAMEN = Object.fromEntries(SB_PALETTE.concat([['modell', 'Modell'], ['pfad', 'Gezogene Straße']]));
 const STRASSE = new Set(['gerade', 'kurve']);
-function sbStrecken() { if (!Array.isArray(C.strecken)) C.strecken = []; return C.strecken; }
+function sbStrecken() {
+  if (!Array.isArray(C.strecken)) C.strecken = [];
+  if (!C.breiteMK8) {   // alte, zu schmale Straßen einmalig auf die neue Breite bringen
+    C.breiteMK8 = true;
+    for (const st of C.strecken) for (const o of st.objekte || []) if (o.typ === 'pfad' && (!o.breite || o.breite <= SB_BREITE_ALT)) o.breite = SB_BREITE;
+  }
+  return C.strecken;
+}
 function sbCups() { if (!Array.isArray(C.cups)) C.cups = [{ id: 'flower', name: 'Flower Cup', strecken: [] }]; return C.cups; }
 function sbBib() { if (!C.bibliothek) C.bibliothek = { texturen: [], modelle: [] }; return C.bibliothek; }
 const sbId = p => p + Date.now().toString(36) + Math.floor(Math.random() * 1e5).toString(36);
@@ -4332,7 +4340,7 @@ function sbStandard() {
 // Jedes Straßenteil beginnt im Ursprung und fährt in +z los. Kurven biegen nach links
 // (oder gespiegelt nach rechts). So lassen sich die Enden aneinander einrasten.
 function sbKurvenDaten(o) {
-  const R = o.radius || 24, ang = deg(o.winkel || 90), s = o.rechts ? -1 : 1;
+  const R = Math.max(o.radius || 36, SB_BREITE / 2 + 4), ang = deg(o.winkel || 90), s = o.rechts ? -1 : 1;
   return { R, ang, s };
 }
 function sbAusgangLokal(o) {
@@ -4427,7 +4435,8 @@ function sbBaue(o, strecke) {
       break;
     }
     case 'start': {
-      flach(SB_BREITE, 2.5, new THREE.MeshStandardMaterial({ map: S.schach }), 0, 0.06, 0);
+      const SB_BREITE = o.breite || SB_BREITE_STD;
+      flach(SB_BREITE, 2.5, new THREE.MeshStandardMaterial({ map: S.schach }), 0, 0.22, 0);   // über dem Straßenband
       const stahl = new THREE.MeshStandardMaterial({ color: 0x333a44, metalness: 0.4, roughness: 0.5 });
       for (const sx of [-1, 1]) koerper(new THREE.CylinderGeometry(0.4, 0.4, 8, 12), stahl, sx * (SB_BREITE / 2 + 1.5), 4, 0);
       const ban = leinwand(512, 64, (c, w, h) => { c.fillStyle = '#e8322b'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'bold 44px Rubik, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('START · ZIEL', w / 2, h / 2 + 2); });
@@ -4568,8 +4577,9 @@ function sbSchliessen() {
   $('#zahnrad').classList.remove('hide');
   if (angemeldet()) zeigeSpieler(); else zeigeLogin();
 }
-function sbLade(s) {
+function sbLade(s, verlaufBehalten) {
   SB.strecke = s;
+  if (!verlaufBehalten) sbVerlaufNeu();
   for (const g of SB.obj.values()) SB.scene.remove(g);
   SB.obj.clear();
   sbAuswahl(null);
@@ -4584,7 +4594,41 @@ function sbNeuBauen(o) {
   sbHinzu(o);
   if (SB.auswahl && SB.auswahl.id === o.id) sbMarkieren();
 }
-function sbSpeichern() { speichere(); }
+// Verlauf: jeder gespeicherte Stand ist ein Schritt – Strg+Z zurück, Strg+Y vor
+const SB_VERLAUF = { zurueck: [], vor: [], stand: null };
+const sbStand = () => JSON.stringify(SB.strecke);
+function sbVerlaufNeu() { SB_VERLAUF.zurueck = []; SB_VERLAUF.vor = []; SB_VERLAUF.stand = SB.strecke ? sbStand() : null; sbVerlaufKnoepfe(); }
+function sbVerlaufKnoepfe() { const z = $('#sbZurueck'), v = $('#sbVor'); if (z) z.disabled = !SB_VERLAUF.zurueck.length; if (v) v.disabled = !SB_VERLAUF.vor.length; }
+function sbSpeichern() {
+  if (SB.strecke) {
+    const jetzt = sbStand();
+    if (SB_VERLAUF.stand && jetzt !== SB_VERLAUF.stand) {
+      SB_VERLAUF.zurueck.push(SB_VERLAUF.stand);
+      if (SB_VERLAUF.zurueck.length > 50) SB_VERLAUF.zurueck.shift();
+      SB_VERLAUF.vor = [];
+    }
+    SB_VERLAUF.stand = jetzt; sbVerlaufKnoepfe();
+  }
+  speichere();
+}
+function sbVerlaufSchritt(vorwaerts) {
+  if (SB.werkzeug) sbWerkzeug('');          // laufendes Zeichnen erst abschließen
+  const von = vorwaerts ? SB_VERLAUF.vor : SB_VERLAUF.zurueck, nach = vorwaerts ? SB_VERLAUF.zurueck : SB_VERLAUF.vor;
+  if (!von.length) { sage(vorwaerts ? 'Nichts zum Wiederholen.' : 'Weiter zurück geht es nicht.', 2); return; }
+  nach.push(SB_VERLAUF.stand);
+  const st = von.pop(), daten = JSON.parse(st), s = SB.strecke;
+  for (const k of Object.keys(s)) delete s[k];
+  Object.assign(s, daten);
+  SB_VERLAUF.stand = st;
+  speichere(); sbLade(s, true); sbPanel(SB.tab || 'objekt'); sbVerlaufKnoepfe();
+  sage(vorwaerts ? 'Schritt wiederholt.' : 'Einen Schritt zurück.', 1.5);
+}
+function sbZuruecksetzen() {
+  if (SB.werkzeug) sbWerkzeug('');
+  const s = SB.strecke; s.objekte = []; s.gelaende = null;
+  sbSpeichern(); sbLade(s, true); sbPanel('objekt');
+  sage('Strecke geleert – mit „↶ Zurück“ holst du sie wieder.', 4);
+}
 
 // ---------- Auswahl ----------
 function sbAuswahl(o) {
@@ -4615,7 +4659,53 @@ function sbBildMitte() {
   return r.ray.intersectPlane(new THREE.Plane(UP, 0), new THREE.Vector3()) || SB.ziel.clone();
 }
 const sbRaster = v => SB.raster > 0 ? Math.round(v / SB.raster) * SB.raster : v;
+// Mittellinien aller Straßen (Welt-Koordinaten) mit Breite – zum Andocken von Start/Ziel
+function sbStrassenMitten() {
+  const L = [];
+  for (const o of SB.strecke.objekte) {
+    const gx = o.x || 0, gz = o.z || 0;
+    if (o.typ === 'gerade') { const [ex, ez] = tfWeltRichtung(o, 0, o.laenge || 20); L.push({ P: [[gx, gz], [gx + ex, gz + ez]], b: SB_BREITE }); }
+    else if (o.typ === 'kurve') {
+      const { R, ang, s: sg } = sbKurvenDaten(o), P = [];
+      for (let i = 0; i <= 24; i++) { const a = ang * i / 24, [dx, dz] = tfWeltRichtung(o, sg * (-R + R * Math.cos(a)), R * Math.sin(a)); P.push([gx + dx, gz + dz]); }
+      L.push({ P, b: SB_BREITE });
+    } else if (o.typ === 'pfad') {
+      const g = SB.obj.get(o.id), m = g && g.children[0] && g.children[0].userData.mitte;
+      if (!m || m.length < 2) continue;
+      const P = m.map(([x, , z]) => [x + gx, z + gz]);
+      if (o.geschlossen) P.push(P[0]);
+      L.push({ P, b: o.breite || SB_BREITE });
+    }
+  }
+  return L;
+}
+// Start/Ziel quer auf die nächste Straße setzen, in Fahrtrichtung (Zeichenrichtung) ausgerichtet
+function sbAndocken(o, immer) {
+  let best = null;
+  for (const { P, b } of sbStrassenMitten()) for (let i = 0; i < P.length - 1; i++) {
+    const [ax, az] = P[i], [bx, bz] = P[i + 1], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+    if (l2 < 1e-6) continue;
+    const t = klemm(((o.x - ax) * dx + (o.z - az) * dz) / l2, 0, 1), px = ax + dx * t, pz = az + dz * t, d = Math.hypot(o.x - px, o.z - pz);
+    if (!best || d < best.d) best = { d, px, pz, tx: dx / Math.sqrt(l2), tz: dz / Math.sqrt(l2), b };
+  }
+  if (!best || (!immer && best.d > best.b / 2 + 20)) return false;
+  const alt = deg(o.dreh || 0), umgedreht = o.gedreht ? -1 : 1;
+  let r = THREE.MathUtils.radToDeg(Math.atan2(best.tx * umgedreht, best.tz * umgedreht));
+  o.x = Math.round(best.px * 10) / 10; o.z = Math.round(best.pz * 10) / 10; o.dreh = Math.round(r * 10) / 10; o.breite = best.b;
+  sbNeuBauen(o); sbSpeichern(); sbPanel('objekt');
+  return true;
+}
+function sbStartSetzen(p) {
+  let o = SB.strecke.objekte.find(x => x.typ === 'start');
+  if (!o) { o = { id: sbId('o'), typ: 'start', x: p.x, y: 0, z: p.z, dreh: 0 }; SB.strecke.objekte.push(o); sbHinzu(o); }
+  o.x = p.x; o.z = p.z;
+  sbWerkzeug('');
+  sbAuswahl(o);
+  if (sbAndocken(o)) sage('Start/Ziel an die Straße angedockt. Falsche Richtung? → „Fahrtrichtung umdrehen“.', 4);
+  else { sbNeuBauen(o); sbSpeichern(); sage('Keine Straße in der Nähe – Start/Ziel frei gesetzt. Mit Q / E drehen.', 4); }
+}
 function sbPlatziere(typ, extra = {}) {
+  if (typ === 'start') { sbWerkzeug('start'); sbPanel('objekt'); return; }
   if (typ === 'wand' || typ === 'pfad' || typ === 'huegel') { sbWerkzeug(typ); sbPanel('objekt'); return; }
   if (typ === 'see') {
     const p = sbBildMitte();
@@ -4627,8 +4717,8 @@ function sbPlatziere(typ, extra = {}) {
   }
   const p = sbBildMitte();
   const o = { id: sbId('o'), typ, x: sbRaster(p.x), y: 0, z: sbRaster(p.z), dreh: 0, ...extra };
-  if (typ === 'gerade') o.laenge = 20;
-  if (typ === 'kurve') { o.winkel = 90; o.radius = 24; o.rechts = false; }
+  if (typ === 'gerade') o.laenge = 30;
+  if (typ === 'kurve') { o.winkel = 90; o.radius = 36; o.rechts = false; }
   // Straßenteil direkt an das gewählte Straßenteil anhängen
   if (STRASSE.has(typ) && SB.auswahl && STRASSE.has(SB.auswahl.typ)) {
     const a = sbAusgangWelt(SB.auswahl); o.x = a.x; o.z = a.z; o.dreh = a.dreh;
@@ -4737,6 +4827,7 @@ function sbSkalieren(f) {
 function sbDrehen(grad) {
   const o = SB.auswahl;
   if (!o || o.typ === 'wand') return;
+  if (o.typ === 'start' && Math.abs(grad) === 180) o.gedreht = !o.gedreht;
   o.dreh = ((o.dreh || 0) + grad) % 360;
   sbSetzeLage(SB.obj.get(o.id), o); sbMarkieren(); sbPanel('objekt'); sbSpeichern();
 }
@@ -4755,11 +4846,12 @@ function sbWerkzeug(w) {
   document.querySelectorAll('#sbPalette button').forEach(b => b.classList.toggle('an', b.dataset.typ === w && !!w));
   $('#sbHinweis').textContent = w === 'wand' ? 'Wand ziehen: Startpunkt anklicken, dann Endpunkt – weitere Klicks setzen die Wand fort. Esc oder Rechtsklick beendet.'
     : w === 'huegel' ? 'Gelände formen: mit gedrückter linker Maustaste malen. Art, Größe und Stärke des Pinsels rechts einstellen. Esc oder Rechtsklick beendet.'
+    : w === 'start' ? 'Start / Ziel: auf die Straße klicken – das Tor dockt dort quer zur Fahrbahn an, in Zeichenrichtung der Straße. Esc oder Rechtsklick bricht ab.'
     : w === 'pfad' ? 'Straße ziehen: klicken oder mit gedrückter Maustaste ziehen – die Straße folgt der Maus und macht Kurven von selbst. In der Nähe des grünen Startpunkts dockt sie an und schließt die Runde. Esc oder Rechtsklick beendet.' : SB_HILFE;
 }
 
 // ---------- Maus & Tastatur im Editor ----------
-const SB_HILFE = 'Rechte Maustaste: Kamera drehen · Mittlere Maustaste oder Shift + Rechts: verschieben · Mausrad: Zoom · Linksklick: auswählen und ziehen · Q / E: drehen (Shift: 90°) · + / −: Größe · Entf: löschen · Strg+D: kopieren · Esc: abbrechen';
+const SB_HILFE = 'Rechte Maustaste: Kamera drehen · Mittlere Maustaste oder Shift + Rechts: verschieben · Mausrad: Zoom · Linksklick: auswählen und ziehen · Q / E: drehen (Shift: 90°) · + / −: Größe · Entf: löschen · Strg+D: kopieren · Strg+Z: zurück · Strg+Y: vor · Esc: abbrechen';
 const sbRay = new THREE.Raycaster();
 function sbStrahl(e) { const r = canvas.getBoundingClientRect(); sbRay.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), SB.cam); }
 function sbBodenPunkt(e) { sbStrahl(e); return sbRay.ray.intersectPlane(new THREE.Plane(UP, 0), new THREE.Vector3()); }
@@ -4774,7 +4866,7 @@ canvas.addEventListener('pointerdown', e => {
   if (zustand !== 'baukasten') return;
   canvas.setPointerCapture(e.pointerId);
   if (e.button === 2 || e.button === 1) {
-    if ((SB.werkzeug === 'wand' || SB.werkzeug === 'pfad' || SB.werkzeug === 'huegel') && e.button === 2 && !e.shiftKey) { sbWerkzeug(''); sbPanel('objekt'); return; }
+    if (['wand', 'pfad', 'huegel', 'start'].includes(SB.werkzeug) && e.button === 2 && !e.shiftKey) { sbWerkzeug(''); sbPanel('objekt'); return; }
     sbMaus = { art: e.button === 1 || e.shiftKey ? 'schieben' : 'drehen', x: e.clientX, y: e.clientY };
     return;
   }
@@ -4785,6 +4877,7 @@ canvas.addEventListener('pointerdown', e => {
     return;
   }
   const p = sbBodenPunkt(e);
+  if (SB.werkzeug === 'start') { if (p) sbStartSetzen(p); return; }
   if (SB.werkzeug === 'pfad') {
     if (!p) return;
     sbPfadPunkt(p, true);
@@ -4902,6 +4995,7 @@ canvas.addEventListener('pointermove', e => {
 });
 canvas.addEventListener('pointerup', () => {
   if (zustand !== 'baukasten' || !sbMaus) return;
+  if (sbMaus.art === 'ziehen' && sbMaus.bewegt && SB.auswahl && SB.auswahl.typ === 'start') sbAndocken(SB.auswahl);
   if ((sbMaus.art === 'ziehen' || sbMaus.art === 'griff') && sbMaus.bewegt) { sbSpeichern(); sbPanel('objekt'); }
   if (sbMaus.art === 'pfadziehen') sbSpeichern();
   if (sbMaus.art === 'pinsel') { sbGelaendeNeu(); sbSpeichern(); }
@@ -4913,6 +5007,8 @@ canvas.addEventListener('wheel', e => {
   SB.dist = THREE.MathUtils.clamp(SB.dist * Math.exp(e.deltaY * 0.001), 6, 600);
 }, { passive: false });
 function sbTaste(e) {
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); sbVerlaufSchritt(e.shiftKey); return; }
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') { e.preventDefault(); sbVerlaufSchritt(true); return; }
   if (e.code === 'Escape') { if (SB.werkzeug) sbWerkzeug(''); else sbAuswahl(null); }
   else if (e.code === 'Delete' || e.code === 'Backspace') sbLoeschen();
   else if (e.code === 'KeyQ') sbDrehen(e.shiftKey ? 90 : 15);
@@ -4960,10 +5056,12 @@ function sbPanel(tab) {
     let h = `<h4>${esc(SB_NAMEN[o.typ] || o.typ)}</h4><div class="sbZeile">${sbFeld('X', sbZahl('x', o.x, 0.5))}${sbFeld('Z', sbZahl('z', o.z, 0.5))}</div>`;
     if (o.typ === 'wand') h += `<div class="sbZeile">${sbFeld('Ende X', sbZahl('x2', o.x2, 0.5))}${sbFeld('Ende Z', sbZahl('z2', o.z2, 0.5))}</div>${sbFeld('Höhe (m)', sbZahl('hoehe', o.hoehe || s.wandHoehe || 4, 0.5))}`;
     else h += `<div class="sbZeile">${sbFeld('Drehung (°)', sbZahl('dreh', o.dreh, 15))}${sbFeld('Höhe Y', sbZahl('y', o.y, 0.25))}</div>`;
+    if (o.typ !== 'wand' && o.typ !== 'pfad' && o.typ !== 'see') h += `<div class="sbKnoepfe"><button data-akt="drehen" data-grad="15" title="Q">⟲ 15°</button><button data-akt="drehen" data-grad="-15" title="E">⟳ 15°</button><button data-akt="drehen" data-grad="90">↻ 90°</button></div>`;
+    if (o.typ === 'start') h += `<div class="sbKnoepfe"><button data-akt="andocken">An Straße andocken</button><button data-akt="drehen" data-grad="180">Fahrtrichtung umdrehen</button></div>${sbFeld('Breite des Tors (m)', sbZahl('breite', o.breite || SB_BREITE, 1))}<p class="sbLeer">Zum Versetzen einfach ziehen – beim Loslassen dockt das Tor wieder an der Straße an.</p>`;
     if (o.typ === 'gerade') h += sbFeld('Länge (m)', sbZahl('laenge', o.laenge || 20, 2));
     if (o.typ === 'see') h += `<div class="sbZeile">${sbFeld('Radius (m)', sbZahl('radius', o.radius || 20, 1))}${sbFeld('Wasserhöhe', sbZahl('wasser', o.wasser || 0, 0.25))}</div><div class="sbKnoepfe"><button data-akt="seeaus">Mulde neu ausheben</button></div>`;
     if (o.typ === 'pfad') h += `<div class="sbKnoepfe"><button data-akt="pfadgelaende">Gelände an Straße anpassen</button></div>${sbFeld('Straßenbreite (m)', sbZahl('breite', o.breite || SB_BREITE, 1))}<label class="sbFeld sbCheck"><input type="checkbox" data-o="geschlossen" ${o.geschlossen ? 'checked' : ''}> Runde geschlossen</label><p class="sbLeer">${(o.punkte || []).length} Punkte – gelbe Kugeln ziehen, um die Straße zu formen (grün = Start).</p><div class="sbKnoepfe"><button data-akt="pfadweiter">Weiterzeichnen</button><button data-akt="pfadpunkt">Letzten Punkt entfernen</button></div>`;
-    if (o.typ === 'kurve') h += `<div class="sbZeile">${sbFeld('Winkel (°)', sbZahl('winkel', o.winkel || 90, 15))}${sbFeld('Radius (m)', sbZahl('radius', o.radius || 24, 2))}</div>${sbFeld('Richtung', `<select data-o="rechts"><option value="">links</option><option value="1" ${o.rechts ? 'selected' : ''}>rechts</option></select>`)}`;
+    if (o.typ === 'kurve') h += `<div class="sbZeile">${sbFeld('Winkel (°)', sbZahl('winkel', o.winkel || 90, 15))}${sbFeld('Radius (m)', sbZahl('radius', o.radius || 36, 2))}</div>${sbFeld('Richtung', `<select data-o="rechts"><option value="">links</option><option value="1" ${o.rechts ? 'selected' : ''}>rechts</option></select>`)}`;
     if (['block', 'kegel', 'reifen', 'boden', 'modell'].includes(o.typ)) h += sbFeld('Größe', sbZahl('skala', o.skala || 1, 0.1));
     if (o.typ !== 'see' && o.typ !== 'pfad' && o.typ !== 'wand') h = h.replace('Höhe Y', 'Höhe über Boden');
     if (['block', 'kegel', 'boden', 'wand'].includes(o.typ)) h += sbFeld('Farbe', `<input type="color" data-o="farbe" value="${esc(o.farbe || (o.typ === 'kegel' ? '#ff7a1a' : o.typ === 'wand' ? '#b9b2a6' : o.typ === 'boden' ? (PLATTEN_FARBE[o.untergrund] || '#9a9a9a') : '#8a6a4a'))}">`);
@@ -5092,7 +5190,15 @@ $('#sbUi').addEventListener('click', e => {
     if (art === 'tex') bib.texturen = bib.texturen.filter(t => t.id !== id); else bib.modelle = bib.modelle.filter(t => t.id !== id);
     dbSet(`lib:${art}:${id}`, null); (art === 'tex' ? sbTexCache : sbGlbCache).delete(id);
     sbSpeichern(); sbStreckenListe(); sbPanel('bib');
-  } else if (b.id === 'sbNeu') { const s = sbNeueStrecke(); sbLade(s); sbPanel('strecke'); }
+  } else if (b.id === 'sbZurueck') sbVerlaufSchritt(false);
+  else if (b.id === 'sbVor') sbVerlaufSchritt(true);
+  else if (b.id === 'sbReset') {
+    if (b.dataset.sicher !== '1') { b.dataset.sicher = '1'; b.textContent = 'Wirklich alles entfernen?'; setTimeout(() => { b.dataset.sicher = ''; b.textContent = 'Strecke zurücksetzen'; }, 3000); return; }
+    b.dataset.sicher = ''; b.textContent = 'Strecke zurücksetzen'; sbZuruecksetzen();
+  }
+  else if (b.dataset.akt === 'drehen' && SB.auswahl) sbDrehen(+b.dataset.grad);
+  else if (b.dataset.akt === 'andocken' && SB.auswahl) { if (!sbAndocken(SB.auswahl, true)) sage('Keine Straße in der Nähe – schieb Start/Ziel erst auf die Straße.', 3); }
+  else if (b.id === 'sbNeu') { const s = sbNeueStrecke(); sbLade(s); sbPanel('strecke'); }
   else if (b.id === 'sbLoeschen') {
     if (sbStrecken().length < 2) { sage('Mindestens eine Strecke muss bleiben.'); return; }
     if (b.dataset.sicher !== '1') { b.dataset.sicher = '1'; b.textContent = 'Wirklich löschen?'; setTimeout(() => { b.dataset.sicher = ''; b.textContent = 'Strecke löschen'; }, 3000); return; }
