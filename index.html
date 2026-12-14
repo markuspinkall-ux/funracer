@@ -3311,6 +3311,69 @@ function tfKi(k, W) {
   return { lenk: klemm(-diff * 2.5, -1, 1), gas: kurve > 0.7 && v > 18 ? 0.35 : 1, bremse: 0, drift: false, item: !!k.item && Math.random() < 0.01 };
 }
 
+// ---------- Reifenspuren ----------
+// Hinter den Hinterrädern bleiben Spuren: beim kräftigen Anfahren, Bremsen, Rutschen und Driften.
+// Gilt für jedes Kart, auch für eigene GLB-Modelle (Lage der Hinterräder aus der Kartgröße 2,6 m).
+const SPUR_ANZAHL = 2400, SPUR_BREITE = 0.32, SPUR_LEBEN = 14;
+const SPUR_FARBE = { asphalt: [0.04, 0.04, 0.045], kerb: [0.05, 0.05, 0.05], halle: [0.05, 0.05, 0.05], eis: [0.85, 0.93, 1], gras: [0.2, 0.26, 0.08], sand: [0.45, 0.33, 0.18], matsch: [0.18, 0.11, 0.05] };
+const WEICH = new Set(['gras', 'sand', 'matsch']);
+function spurSystem() {
+  const pos = new Float32Array(SPUR_ANZAHL * 12), farbe = new Float32Array(SPUR_ANZAHL * 16), ix = new Uint32Array(SPUR_ANZAHL * 6);
+  for (let i = 0; i < SPUR_ANZAHL; i++) { const v = i * 4; ix.set([v, v + 2, v + 1, v + 1, v + 2, v + 3], i * 6); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('color', new THREE.BufferAttribute(farbe, 4).setUsage(THREE.DynamicDrawUsage));
+  geo.setIndex(new THREE.BufferAttribute(ix, 1));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide }));
+  mesh.frustumCulled = false; mesh.renderOrder = 5;
+  return { mesh, pos, farbe, geboren: new Float32Array(SPUR_ANZAHL).fill(-1e9), staerke: new Float32Array(SPUR_ANZAHL), naechste: 0 };
+}
+function spurSegment(S, a, b, rgb, alpha) {
+  const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, sx = -dz / l * SPUR_BREITE / 2, sz = dx / l * SPUR_BREITE / 2;
+  const i = S.naechste; S.naechste = (i + 1) % SPUR_ANZAHL;
+  S.pos.set([a[0] + sx, a[1], a[2] + sz, a[0] - sx, a[1], a[2] - sz, b[0] + sx, b[1], b[2] + sz, b[0] - sx, b[1], b[2] - sz], i * 12);
+  for (let v = 0; v < 4; v++) S.farbe.set([rgb[0], rgb[1], rgb[2], alpha], i * 16 + v * 4);
+  S.geboren[i] = zeit; S.staerke[i] = alpha;
+}
+function tfSpuren(k, e, dt) {
+  const S = TF.spuren;
+  if (!S) return;
+  const fx = Math.sin(k.kurs), fz = Math.cos(k.kurs), v = Math.hypot(k.vx, k.vz), vf = k.vx * fx + k.vz * fz, vl = Math.abs(k.vx * fz - k.vz * fx);
+  let i = 0;
+  if (!k.luft && k.art !== 'wasser') {
+    if (e.gas > 0.5 && vf >= 0 && vf < 14) i = Math.max(i, (1 - vf / 14) * 0.85);   // kräftig anfahren
+    if (e.bremse > 0.3 && vf > 5) i = Math.max(i, 0.75);                             // bremsen
+    if (vl > 2.5) i = Math.max(i, klemm((vl - 2.5) / 6, 0, 0.9));                      // rutschen
+    if (k.drift) i = Math.max(i, 0.8);                                               // driften
+    if (k.boost > 0 && vf < 22) i = Math.max(i, 0.6);                                // Turbo-Start
+    if (WEICH.has(k.art) && v > 3) i = Math.max(i, 0.3);                             // weicher Boden: immer Spuren
+    if (k.art === 'eis') i *= 0.6;
+  }
+  if (!k.spurRad) k.spurRad = [null, null];
+  if (i < 0.08) { k.spurRad[0] = k.spurRad[1] = null; return; }
+  const g = k.kurs + k.gier, gx = Math.sin(g), gz = Math.cos(g), rgb = SPUR_FARBE[k.art] || SPUR_FARBE.asphalt;
+  [-0.9, 0.9].forEach((seite, n) => {
+    const x = k.x - gx * 0.85 + gz * seite, z = k.z - gz * 0.85 - gx * seite;
+    const p = [x, tfBoden(TF.W, TF.s, x, z, k.y + 0.5).y + 0.04, z], alt = k.spurRad[n];
+    if (!alt) { k.spurRad[n] = p; return; }
+    if (Math.hypot(p[0] - alt[0], p[2] - alt[2]) < 0.3) return;
+    if (Math.hypot(p[0] - alt[0], p[2] - alt[2]) < 4) spurSegment(S, alt, p, rgb, i * 0.75);
+    k.spurRad[n] = p;
+  });
+}
+function tfSpurenAltern() {
+  const S = TF.spuren;
+  if (!S) return;
+  for (let i = 0; i < SPUR_ANZAHL; i++) {
+    const alter = zeit - S.geboren[i];
+    if (alter > SPUR_LEBEN + 1) continue;
+    const a = S.staerke[i] * klemm((SPUR_LEBEN - alter) / 4, 0, 1);
+    for (let v = 0; v < 4; v++) S.farbe[i * 16 + v * 4 + 3] = a;
+  }
+  S.mesh.geometry.attributes.position.needsUpdate = true;
+  S.mesh.geometry.attributes.color.needsUpdate = true;
+}
+
 // ---------- Testfahrt starten / beenden ----------
 const TF = { aktiv: false, karts: [], spieler: null, W: null, s: null, cam: new THREE.PerspectiveCamera(70, 16 / 9, 0.1, 1500), wackeln: 0 };
 async function tfStart() {
@@ -3344,6 +3407,7 @@ async function tfStart() {
   TF.spieler = TF.karts[TF.karts.length - 1];
   TF.cam.position.set(TF.spieler.x - fx * 8, TF.spieler.y + 4, TF.spieler.z - fz * 8);
   TF.nebel = SB.scene.fog; TF.himmel = SB.scene.background; TF.unten = false;
+  TF.spuren = spurSystem(); SB.scene.add(TF.spuren.mesh);
   TF.aktiv = true; zustand = 'testfahrt';
   $('#sbUi').classList.add('hide'); $('#tfHud').classList.remove('hide');
   motorStart();
@@ -3352,6 +3416,7 @@ async function tfStart() {
 function tfEnde() {
   if (!TF.aktiv) return;
   for (const k of TF.karts) SB.scene.remove(k.mod.g);
+  if (TF.spuren) { SB.scene.remove(TF.spuren.mesh); TF.spuren.mesh.geometry.dispose(); TF.spuren = null; }
   for (const r of TF.W.runde) if (r.umgefahren) sbNeuBauen(r.o);
   for (const ki of TF.W.kisten) if (ki.m) ki.m.visible = true;
   TF.karts = []; TF.aktiv = false;
@@ -3375,7 +3440,8 @@ function tfSchritt(dt) {
     ks.forEach((k, j) => tfFahre(k, i ? { ...eingaben[j], item: false } : eingaben[j], h, W, s));
     tfRempeln(ks);
   }
-  for (const k of ks) tfModell(k, eingaben[ks.indexOf(k)], dt);
+  ks.forEach((k, j) => { tfModell(k, eingaben[j], dt); tfSpuren(k, eingaben[j], dt); });
+  tfSpurenAltern();
   // Kisten kommen wieder, umgefahrene Pylonen fliegen
   for (const ki of W.kisten) {
     if (ki.weg > 0) { ki.weg -= dt; if (ki.weg <= 0 && ki.m) ki.m.visible = true; }
