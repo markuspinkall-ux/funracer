@@ -715,6 +715,8 @@ const donner = new Audio();
 let musikQuelle = '';
 async function setzeMusik(key, pfade, ersatz) {
   if (musikQuelle === key && (!musik.paused || SYN.art)) return;
+  if (key === 'musik') return startePlaylist(ersatz);
+  musik.loop = true; playlist.lieder = [];
   const blob = await datei(key, pfade);
   if (!blob) {
     if (ersatz === undefined) ersatz = key === 'rennmusik' ? 'renn' : 'titel';
@@ -730,6 +732,77 @@ async function setzeMusik(key, pfade, ersatz) {
   const start = () => { musik.src = url; musik.volume = 0; musik.play().catch(() => {}); tween(1.2, k => musik.volume = C.musik * k); };
   if (!musik.paused && musik.src) tween(0.8, k => musik.volume = C.musik * (1 - k), start); else start();
 }
+// Mehrere Lieder im Startbildschirm: gemischt, eins nach dem anderen
+const playlist = { lieder: [], pos: 0 };
+async function startePlaylist(ersatz) {
+  const gefunden = [];
+  for (let i = 1; i <= MENUE_LIEDER; i++) {
+    const key = i === 1 ? 'musik' : 'musik:' + i;
+    const blob = await datei(key, i === 1 ? ['assets/musik.mp3', 'assets/musik.ogg'] : []);
+    if (blob) gefunden.push(blob);
+  }
+  musikQuelle = 'musik';
+  if (!gefunden.length) {
+    playlist.lieder = [];
+    if (!musik.paused) tween(0.8, k => musik.volume = C.musik * (1 - k), () => musik.pause());
+    synthMusik(ersatz === undefined ? 'titel' : ersatz || '');
+    return;
+  }
+  synthMusik('');
+  for (let i = gefunden.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [gefunden[i], gefunden[j]] = [gefunden[j], gefunden[i]]; }
+  playlist.lieder = gefunden.map(b => URL.createObjectURL(b)); playlist.pos = 0;
+  musik.loop = playlist.lieder.length === 1;
+  spieleLied(playlist.lieder[0]);
+}
+function spieleLied(url) {
+  const start = () => { musik.src = url; musik.volume = 0; musik.play().catch(() => {}); tween(1.2, k => musik.volume = C.musik * k); };
+  if (!musik.paused && musik.src) tween(0.8, k => musik.volume = C.musik * (1 - k), start); else start();
+}
+musik.addEventListener('ended', () => {
+  if (musikQuelle !== 'musik' || playlist.lieder.length < 2) return;
+  playlist.pos = (playlist.pos + 1) % playlist.lieder.length;
+  musik.src = playlist.lieder[playlist.pos]; musik.volume = C.musik; musik.play().catch(() => {});
+});
+
+// ---------- Eigene Töne (Knopf, Motor) oder eingebaute ----------
+const tonPuffer = new Map();
+async function eigenerTon(key) {
+  if (!ac) return false;
+  if (!tonPuffer.has(key)) tonPuffer.set(key, (async () => {
+    const blob = await datei(key, []);
+    if (!blob) return null;
+    try { return await ac.decodeAudioData(await blob.arrayBuffer()); } catch (e) { return null; }
+  })());
+  const puffer = await tonPuffer.get(key);
+  if (!puffer || stumm) return !!puffer;
+  const q = ac.createBufferSource(), g = ac.createGain();
+  q.buffer = puffer; g.gain.value = 0.9; q.connect(g).connect(ac.destination); q.start();
+  return true;
+}
+async function knopfTon() { if (!(await eigenerTon('ton:knopf'))) sound('kiste'); }
+// Röhrender Motor: zwei verstimmte Sägezähne, verzerrt, mit Zündtakt; Gas hoch und wieder runter
+async function motorRoehren() {
+  if (await eigenerTon('ton:motor')) return;
+  if (!ac || stumm) return;
+  const t = ac.currentTime, dauer = 1.35;
+  const aus = ac.createGain(); aus.gain.setValueAtTime(0, t); aus.gain.linearRampToValueAtTime(0.32, t + 0.06); aus.gain.setValueAtTime(0.32, t + dauer - 0.35); aus.gain.exponentialRampToValueAtTime(0.001, t + dauer);
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(700, t); lp.frequency.linearRampToValueAtTime(2200, t + 0.45); lp.frequency.linearRampToValueAtTime(900, t + dauer);
+  const verzerr = ac.createWaveShaper(), kurve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; kurve[i] = Math.tanh(x * 4); }
+  verzerr.curve = kurve;
+  const takt = ac.createGain(); takt.gain.value = 0.55;                       // Zündtakt: Lautstärke pulsiert mit der Drehzahl
+  const lfo = ac.createOscillator(), lfoTiefe = ac.createGain(); lfo.type = 'square'; lfoTiefe.gain.value = 0.45;
+  lfo.frequency.setValueAtTime(22, t); lfo.frequency.exponentialRampToValueAtTime(75, t + 0.45); lfo.frequency.exponentialRampToValueAtTime(30, t + dauer);
+  lfo.connect(lfoTiefe).connect(takt.gain);
+  for (const [faktor, typ] of [[1, 'sawtooth'], [1.012, 'sawtooth'], [0.5, 'square']]) {
+    const o = ac.createOscillator(); o.type = typ;
+    o.frequency.setValueAtTime(48 * faktor, t); o.frequency.exponentialRampToValueAtTime(170 * faktor, t + 0.45); o.frequency.exponentialRampToValueAtTime(70 * faktor, t + dauer);
+    o.connect(verzerr); o.start(t); o.stop(t + dauer + 0.05);
+  }
+  verzerr.connect(lp).connect(takt).connect(aus).connect(ac.destination);
+  lfo.start(t); lfo.stop(t + dauer + 0.05);
+}
+
 // Welche Musik gerade läuft, hängt davon ab, wo man ist
 function musikFuerZustand() {
   if (zustand === 'testfahrt' || zustand === 'rennen') setzeMusik('rennmusik', ['assets/rennmusik.mp3', 'assets/rennmusik.ogg']);
@@ -970,6 +1043,7 @@ function lobbyOeffnen() {
 }
 function lobbySchliessen() { $('#lobbyFenster').classList.add('hide'); if (musikQuelle === 'lobbymusik') { musikQuelle = ''; musikFuerZustand(); } }
 $('#lobbyZu').addEventListener('click', () => lobbySchliessen());
+$('#lobbyFenster').addEventListener('pointerdown', e => { if (e.target.closest('button')) knopfTon(); });
 function geheDurch(seite) {
   const id = seite === 'rechts' ? raum.rechts : raum.links;
   const r = id && raumById(id);
@@ -1602,6 +1676,7 @@ menueKnoepfe().forEach((b, i) => b.addEventListener('pointerenter', () => { menu
 $('#intro').addEventListener('pointerdown', () => introEnde());
 
 // ================= Einstellungen =================
+const MENUE_LIEDER = 6;
 const SLOTS = [
   ['intro', 'Intro-Video', 'video/*'],
   ['logo', 'Logo (PNG mit Transparenz)', 'image/*'],
@@ -1612,9 +1687,12 @@ const SLOTS = [
   ['podest', 'Podest in der Lobby (GLB)', '.glb,model/gltf-binary'],
   ...Array.from({ length: 8 }, (_, i) => ['platz:' + (i + 1), `Platzanzeige „${i + 1}.“ (Bild, PNG mit Transparenz)`, 'image/*']),
   ['lobbyHintergrund', 'Hintergrund Lobby-Fenster', 'image/*'],
-  ['musik', 'Musik im Startbildschirm (leer = eingebaute Melodie)', 'audio/*'],
+  ['musik', 'Musik im Startbildschirm – Lied 1 (alle leer = eingebaute Melodie)', 'audio/*'],
+  ...Array.from({ length: MENUE_LIEDER - 1 }, (_, i) => ['musik:' + (i + 2), `Musik im Startbildschirm – Lied ${i + 2}`, 'audio/*']),
   ['lobbymusik', 'Musik in der Lobby (leer = Startmusik läuft weiter)', 'audio/*'],
-  ['rennmusik', 'Musik bei Rennen und Testfahrt (leer = eingebaute Melodie)', 'audio/*']
+  ['rennmusik', 'Musik bei Rennen und Testfahrt (leer = eingebaute Melodie)', 'audio/*'],
+  ['ton:knopf', 'Knopf-Sound (Menü-Objekte und Knöpfe in der Lobby; leer = eingebauter Klick)', 'audio/*'],
+  ['ton:motor', 'Motor-Röhren bei „Neues Spiel“ und „Einstellungen“ (leer = eingebauter Motor)', 'audio/*']
 ];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 async function slotZeile(key, label, accept) {
@@ -1780,7 +1858,8 @@ async function anwenden(slot) {
     if (sfBasis) sage('Spielfigur ist bereit.', 3);
     else { const c = !$('#editor').classList.contains('hide') ? entwurf : charakter; if (c) bauAvatar({ ...STD_CHAR, ...c }); }
   }
-  else if (slot === 'musik') { if (zustand === 'titel' && !lobbyOffen()) { musikQuelle = ''; musikFuerZustand(); } }
+  else if (slot === 'musik' || slot.startsWith('musik:')) { if (zustand === 'titel' && !lobbyOffen()) { musikQuelle = ''; musikFuerZustand(); } }
+  else if (slot.startsWith('ton:')) tonPuffer.delete(slot);
   else if (slot === 'lobbymusik') { if (lobbyOffen()) { musikQuelle = ''; musikFuerZustand(); } }
   else if (slot === 'rennmusik') { if (zustand === 'testfahrt' || zustand === 'rennen') { musikQuelle = ''; musikFuerZustand(); } }
   else if (slot.startsWith('raum:') && raum && slot === 'raum:' + raum.id) {
@@ -2326,7 +2405,7 @@ function schilderAbstand(pos) {
 }
 function schildAuswaehlen(sd) {
   sd.wackel = 0.8;
-  sound('kiste');
+  knopfTon(); motorRoehren();
   setTimeout(() => {
     if (!schilderSichtbar()) return;
     if (sd.id === 'neu') neuesSpiel(); else oeffneEinst();
@@ -4935,6 +5014,9 @@ function zielPfad(key, name) {
   if (key.startsWith('fahrer:')) return 'assets/fahrer/' + (+key.slice(7) + 1) + '.' + ext;
   if (key.startsWith('raum:')) return 'assets/raeume/' + key.slice(5) + '.' + ext;
   if (key.startsWith('raum-musik:')) return 'assets/raeume/' + key.slice(11) + '-musik.' + ext;
+  if (key.startsWith('platz:')) return 'assets/platz/' + key.slice(6) + '.' + ext;
+  if (key.startsWith('musik:')) return 'assets/musik-' + key.slice(6) + '.' + ext;
+  if (key.startsWith('ton:')) return 'assets/toene/' + key.slice(4) + '.' + ext;
   return null;
 }
 function paketStatus(t) { $('#paketStatus').textContent = t; }
