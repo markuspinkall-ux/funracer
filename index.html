@@ -59,7 +59,7 @@ body{background:#000}
     <button id="neu" class="gewaehlt">Neues Spiel</button>
     <button id="einstBtn">Einstellungen</button>
   </div>
-  <div id="tasten">Linker Stick: laufen · Lauf zu einem Schild und hau mit Ⓧ (Schlag) oder Ⓑ (Kick) dagegen</div>
+  <div id="tasten">Linker Stick / ← →: auswählen · Ⓐ / Enter: bestätigen · Rechter Stick / WASD: Figur bewegen · Ⓧ Ⓨ: Schlag, Kick (nur Spaß)</div>
 </div>
 <button id="zahnrad" class="hide" title="Einstellungen">⚙ Einstellungen</button>
 <div id="msg"></div>
@@ -1087,7 +1087,6 @@ function geheDurch(seite) {
 // ---------- Angriffe ----------
 function angreifen(art) {
   if (angriff || ['start', 'intro', 'rennen', 'baukasten', 'testfahrt'].includes(zustand) || offen()) return;
-  if (zustand === 'titel') setTimeout(() => schildTreffer(art), art === 'kick' ? 330 : 230);
   const name = ANIM[art];
   const eigen = avatarAktiv();
   if (!eigen && mixer && !name) return;
@@ -1127,7 +1126,9 @@ addEventListener('keydown', e => {
   if (zustand === 'baukasten') { sbTaste(e); return; }
   if (zustand === 'intro') { introEnde(); return; }
   switch (e.code) {
-    case 'Enter': case 'NumpadEnter': menueBestaetigen(); break;
+    case 'Enter': case 'NumpadEnter': case 'Space': e.preventDefault(); menueBestaetigen(); break;
+    case 'ArrowLeft': case 'ArrowUp': if (zustand === 'titel') menueWahl(-1); break;
+    case 'ArrowRight': case 'ArrowDown': if (zustand === 'titel') menueWahl(1); break;
     case 'KeyJ': angreifen('schlag'); break;
     case 'KeyK': angreifen('kick'); break;
     case 'KeyM': setzeStumm(!stumm); break;
@@ -1384,9 +1385,14 @@ function padKnoepfe(p) {
   } else if (p) {
     if (zustand === 'intro' && jetzt.some((b, i) => b && !padAlt[i])) introEnde();
     else {
-      if (neu(2)) angreifen('schlag');
-      if (neu(1)) angreifen('kick');
-      if (neu(9) && zustand === 'titel' && angemeldet()) oeffneSpEinst();
+      if (neu(2)) angreifen('schlag');          // X: Schlag (nur Spaß)
+      if (neu(3)) angreifen('kick');            // Y: Kick (nur Spaß)
+      if (zustand === 'titel') {
+        if (neu(14)) menueWahl(-1);
+        if (neu(15)) menueWahl(1);
+        if (neu(0)) menueBestaetigen();         // A: bestätigen
+        if (neu(9) && angemeldet()) oeffneSpEinst();
+      }
     }
   }
   padAlt = jetzt;
@@ -1401,6 +1407,7 @@ function schleife() {
   zeit += dt;
   const p = pad();
   padKnoepfe(p);
+  menueSteuern(p);
   tweensUpdate(dt);
   if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) $('#msg').style.opacity = 0; }
   if (zustand === 'testfahrt' && TF.aktiv) {
@@ -1425,7 +1432,7 @@ function schleife() {
     let k = 0;
     if (tasten.has('KeyQ')) k -= 1;
     if (tasten.has('KeyE')) k += 1;
-    k = THREE.MathUtils.clamp(k + stick(p, 2, 3).x, -1, 1);
+    k = THREE.MathUtils.clamp(k, -1, 1);
     keyYaw = THREE.MathUtils.clamp(keyYaw + k * dt * 0.8, -1, 1);
     const zielYaw = THREE.MathUtils.clamp(mausX * 0.6 + keyYaw, -1, 1) * deg(C.schwenk);
     pivot.rotation.y += (zielYaw - pivot.rotation.y) * (1 - Math.exp(-3 * dt));
@@ -1461,7 +1468,7 @@ function bewege(p, dt) {
     if (!mixer || avatarAktiv()) { angriffZeit -= dt; if (angriffZeit <= 0) angriffEnde(); }
     return;
   }
-  const s = stick(p, 0, 1);
+  const s = stick(p, 2, 3);                 // rechter Stick: Figur (Gimmick)
   let kx = 0, kz = 0;
   const pfeile = zustand === 'spiel';
   if (tasten.has('KeyA') || (pfeile && tasten.has('ArrowLeft'))) kx -= 1;
@@ -1705,10 +1712,19 @@ function menueWahl(d) {
   if (zustand !== 'titel' || uebergang || offen()) return;
   menueIndex = (menueIndex + d + 2) % 2;
   menueZeigen();
+  sound('hop');
 }
 function menueBestaetigen() {
-  if (zustand !== 'titel' || uebergang || offen()) return;
-  if (menueIndex === 0) neuesSpiel(); else oeffneEinst();
+  if (zustand !== 'titel' || uebergang || offen() || !angemeldet()) return;
+  const sd = SCHILDER[menueIndex]; if (sd && sd.g && sd.g.visible) schildAuswaehlen(sd);
+}
+// Auswahl im Startbildschirm: linker Stick / Steuerkreuz / Pfeiltasten wechseln, Ⓐ / Enter bestätigt
+let stickRast = 0;
+function menueSteuern(p) {
+  if (zustand !== 'titel' || uebergang || offen() || !angemeldet() || !p) return;
+  const x = p.axes[0] || 0, r = x > 0.55 ? 1 : x < -0.55 ? -1 : 0;
+  if (r && r !== stickRast) menueWahl(r);
+  stickRast = Math.abs(x) < 0.3 ? 0 : r || stickRast;
 }
 menueKnoepfe().forEach((b, i) => b.addEventListener('pointerenter', () => { menueIndex = i; menueZeigen(); }));
 $('#intro').addEventListener('pointerdown', () => introEnde());
@@ -1944,11 +1960,11 @@ const PAD_SVG = `<svg id="padBild" viewBox="0 0 560 300" xmlns="http://www.w3.or
   <rect x="294" y="112" width="26" height="14" rx="7" fill="#3a3440" stroke="#6b6275"/><text x="307" y="142" fill="#bbb" font-size="10" text-anchor="middle">Menü</text>
 </svg>`;
 const STEUERUNG = {
-  pad: [['Startbildschirm', [['Linker Stick', 'Figur laufen lassen'], ['X', 'Schlag – trifft ein Menü-Objekt: auswählen'], ['B', 'Kick – trifft ein Menü-Objekt: auswählen'], ['Menü', 'Einstellungen öffnen']]],
+  pad: [['Startbildschirm', [['Linker Stick / Steuerkreuz', '„Neues Spiel“ oder „Einstellungen“ auswählen'], ['A', 'Bestätigen'], ['Rechter Stick', 'Figur herumlaufen lassen (nur Spaß)'], ['X / Y', 'Schlag / Kick (nur Spaß)'], ['Menü', 'Einstellungen öffnen']]],
         ['Lobby', [['Steuerkreuz ← →', 'Fahrer wechseln'], ['B / View', 'Lobby schließen']]],
         ['Fahren', [['RT oder A', 'Gas'], ['LT oder B', 'Bremse / rückwärts'], ['Linker Stick', 'Lenken'], ['RB', 'Hüpfen – beim Landen lenken = Driften, loslassen = Mini-Turbo'], ['LB oder X', 'Item benutzen'], ['Menü', 'Pause / zurück']]],
         ['Fenster', [['B / View', 'Einstellungen schließen']]]],
-  tasten: [['Startbildschirm', [['W A S D / Pfeile', 'Figur laufen lassen'], ['Mausklick auf den Boden', 'dorthin laufen'], ['Rechte Maustaste', 'Schlag'], ['Mittlere Maustaste', 'Kick'], ['M', 'Ton an / aus']]],
+  tasten: [['Startbildschirm', [['← → / ↑ ↓', 'Auswählen'], ['Enter / Leertaste', 'Bestätigen'], ['W A S D / Mausklick auf den Boden', 'Figur bewegen (nur Spaß)'], ['Rechte / mittlere Maustaste', 'Schlag / Kick (nur Spaß)'], ['M', 'Ton an / aus']]],
            ['Lobby', [['← →', 'Fahrer wechseln'], ['Esc', 'Lobby schließen']]],
            ['Fahren', [['↑ / W', 'Gas'], ['↓ / S', 'Bremse / rückwärts'], ['← → / A D', 'Lenken'], ['Leertaste / Shift', 'Hüpfen & Driften'], ['E / Strg', 'Item benutzen'], ['Esc / P', 'Pause / zurück']]]]
 };
@@ -2483,21 +2499,17 @@ function baueSchilder() {
 function schilderSichtbar() { return zustand === 'titel' && angemeldet(); }
 function schilderSchritt(dt) {
   const sicht = schilderSichtbar();
-  let nahe = null;
   for (const sd of SCHILDER) {
     if (!sd.g) continue;
     sd.g.visible = sicht;
     if (!sd.g.visible) continue;
-    const d = Math.hypot(figur.position.x - sd.x, figur.position.z - sd.z);
-    sd.nah = d < 1.5;
-    if (sd.nah) nahe = sd;
-    sd.mat.emissiveIntensity += ((sd.nah ? 0.25 + Math.sin(zeit * 6) * 0.1 : 0) - sd.mat.emissiveIntensity) * Math.min(1, dt * 8);
+    sd.nah = SCHILDER[menueIndex] === sd;       // ausgewählt
+    sd.mat.emissiveIntensity += ((sd.nah ? 0.3 + Math.sin(zeit * 6) * 0.12 : 0) - sd.mat.emissiveIntensity) * Math.min(1, dt * 8);
     if (sd.mixer) sd.mixer.update(dt);
-    if (sd.modell) sd.modell.scale.setScalar(sd.nah ? 1 + Math.sin(zeit * 6) * 0.02 + 0.03 : 1);
+    const gross = sd.nah ? 1.08 + Math.sin(zeit * 5) * 0.025 : 1;
+    sd.g.scale.setScalar(sd.g.scale.x + (gross - sd.g.scale.x) * Math.min(1, dt * 10));
     if (sd.wackel > 0) { sd.wackel -= dt; sd.g.rotation.z = Math.sin(sd.wackel * 30) * sd.wackel * 0.35; } else sd.g.rotation.z = 0;
   }
-  if (nahe && nahe !== schilderSchritt.letztes) sage('Ⓧ Schlag oder Ⓑ Kick zum Auswählen', 2.5);
-  schilderSchritt.letztes = nahe;
 }
 function schilderAbstand(pos) {
   if (!schilderSichtbar()) return;
@@ -2514,18 +2526,6 @@ function schildAuswaehlen(sd) {
     if (!schilderSichtbar()) return;
     if (sd.id === 'neu') neuesSpiel(); else oeffneSpEinst();
   }, 350);
-}
-function schildTreffer(art) {
-  if (!schilderSichtbar() || offen()) return;
-  const blick = new THREE.Vector3(Math.sin(figur.rotation.y), 0, Math.cos(figur.rotation.y));
-  for (const sd of SCHILDER) {
-    if (!sd.g || !sd.g.visible) continue;
-    const dx = sd.x - figur.position.x, dz = sd.z - figur.position.z, d = Math.hypot(dx, dz);
-    if (d > 1.6) continue;
-    if (art !== 'kick' && (dx * blick.x + dz * blick.z) / d < 0.3) continue;   // Schlag muss in Richtung Schild gehen
-    schildAuswaehlen(sd);
-    return;
-  }
 }
 
 // ================= Fahrer & Karts (8 Plätze) =================
