@@ -2255,7 +2255,7 @@ function fahrerInstanz(vorlage, i) {
     const clip = vorlage.clips.find(c => /idle|steh|sit|fahr|drive/i.test(c.name)) || vorlage.clips[0];
     mixer.clipAction(clip).play();
   }
-  return { g: halter, mixer };
+  return { g: halter, mixer, glbRaeder: glbRaeder(halter) };
 }
 // Drehende Vorschau in der Lobby (zweites Bild im selben Canvas)
 const VS = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(32, 1.4, 0.1, 60), halter: new THREE.Group(), geladen: -1, mixer: null };
@@ -2524,15 +2524,61 @@ function baueKart(farbe) {
   teil(new THREE.SphereGeometry(0.26, 16, 12), haut, 0, 1.68, -0.2);
   const helm = teil(new THREE.SphereGeometry(0.3, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), lack, 0, 1.72, -0.24); helm.rotation.x = -0.35;
   teil(new THREE.BoxGeometry(0.42, 0.1, 0.05), dunkel, 0, 1.7, 0.06);
-  const raeder = [];
+  const raeder = [], reifen = reifenMaterial();
   for (const [x, z, r] of [[-0.85, 0.85, 0.32], [0.85, 0.85, 0.32], [-0.9, -0.8, 0.4], [0.9, -0.8, 0.4]]) {
-    const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.35, 16), dunkel);
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.35, 24), reifen);
     w.rotation.z = Math.PI / 2; w.castShadow = true;
     const halter = new THREE.Group(); halter.position.set(x, r, z); halter.add(w); g.add(halter);
     raeder.push({ halter, w, vorne: z > 0 });
   }
   return { g, raeder, ...kartEffekte(g, 1.3) };
 }
+// Reifen mit Profilrillen und Felge – so sieht man, wie schnell sich die Räder drehen
+let reifenMat = null;
+function reifenMaterial() {
+  if (reifenMat) return reifenMat;
+  const profil = leinwand(256, 64, (g, w, h) => {
+    g.fillStyle = '#1a1a1e'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#3c3c44'; g.lineWidth = 5;
+    for (let x = 0; x < w; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 8, h / 2); g.lineTo(x, h); g.stroke(); }
+    g.fillStyle = '#0c0c0e'; g.fillRect(0, h / 2 - 2, w, 4);
+  });
+  const felge = leinwand(128, 128, (g, w, h) => {
+    g.fillStyle = '#1a1a1e'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#c9ced6'; g.beginPath(); g.arc(64, 64, 40, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#5a6068'; for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5; g.beginPath(); g.arc(64 + Math.cos(a) * 24, 64 + Math.sin(a) * 24, 8, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#e8322b'; g.beginPath(); g.arc(64, 64, 9, 0, Math.PI * 2); g.fill();
+  });
+  const seite = new THREE.MeshStandardMaterial({ map: profil, roughness: 0.85 }), deckel = new THREE.MeshStandardMaterial({ map: felge, roughness: 0.5, metalness: 0.3 });
+  reifenMat = [seite, deckel, deckel];
+  return reifenMat;
+}
+// Räder in eigenen GLB-Modellen finden: Teile, die „wheel“, „rad“, „reifen“, „tire“ oder „tyre“ im Namen haben
+const RAD_NAME = /wheel|tire|tyre|reifen|(^|[^a-z])rad([^a-z]|$)|felge|rim/i;
+function glbRaeder(halter) {
+  halter.updateMatrixWorld(true);
+  const gefunden = [];
+  halter.traverse(o => {
+    if (!RAD_NAME.test(o.name || '') || o.isSkinnedMesh) return;
+    for (let p = o.parent; p; p = p.parent) if (gefunden.some(f => f.o === p)) return;   // nur das oberste Teil eines Rads
+    gefunden.push({ o });
+  });
+  const hq = halter.getWorldQuaternion(new THREE.Quaternion()).invert();
+  return gefunden.map(({ o }) => {
+    // Drehpunkt in die Radmitte legen, falls das Modell ihn woanders hat
+    if (o.isMesh && o.geometry) {
+      o.geometry.computeBoundingBox();
+      const c = o.geometry.boundingBox.getCenter(new THREE.Vector3());
+      if (c.lengthSq() > 1e-8) { o.geometry = o.geometry.clone(); o.geometry.translate(-c.x, -c.y, -c.z); o.position.add(c.multiply(o.scale).applyQuaternion(o.quaternion)); o.updateMatrixWorld(true); }
+    }
+    // Achse = Querachse des Karts, umgerechnet in die Lage des Rads
+    const q = hq.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion()));
+    const achse = new THREE.Vector3(1, 0, 0).applyQuaternion(q.invert()).normalize();
+    const pos = o.getWorldPosition(new THREE.Vector3()).applyMatrix4(halter.matrixWorld.clone().invert());
+    return { o, achse, basis: o.quaternion.clone(), vorne: pos.z > 0, winkel: 0 };
+  });
+}
+
 // Funken beim Driften und Turbo-Flamme hinten am Kart
 function kartEffekte(g, hinten) {
   const funken = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.9 }));
@@ -2543,7 +2589,7 @@ function kartEffekte(g, hinten) {
 }
 function glbKart(vorlage, platz) {
   const f = fahrerInstanz(vorlage, platz);
-  return { g: f.g, raeder: [], mixer: f.mixer, ...kartEffekte(f.g, 1.3) };
+  return { g: f.g, raeder: [], glbRaeder: f.glbRaeder || [], mixer: f.mixer, ...kartEffekte(f.g, 1.3) };
 }
 
 // ---------- Rennen starten / beenden ----------
@@ -3400,7 +3446,7 @@ async function tfStart() {
     SB.scene.add(mod.g);
     const y = tfBoden(W, s, x, z, 50).y;
     const k = { spieler, mod, x, y, z, vx: 0, vz: 0, vy: 0, kurs: st.kurs, luft: false, hop: false, drift: 0, driftLad: 0, driftAlt: false, boost: 0, item: '', art: 'asphalt',
-      hangVor: 0, pitch: 0, roll: 0, gier: 0, trafo: 0, roulette: 0, lenkWeich: 0, naechstes: null, sicherZeit: 0, sicher: { x, z, y, kurs: st.kurs }, koennen: spieler ? 1 : 0.84 + Math.random() * 0.1, spur: (Math.random() - 0.5) * 0.8, wegIdx: 0 };
+      hangVor: 0, pitch: 0, roll: 0, gier: 0, trafo: 0, roulette: 0, lenkWeich: 0, radTempo: 0, naechstes: null, sicherZeit: 0, sicher: { x, z, y, kurs: st.kurs }, koennen: spieler ? 1 : 0.84 + Math.random() * 0.1, spur: (Math.random() - 0.5) * 0.8, wegIdx: 0 };
     if (!spieler && W.wege.length) { const P = W.wege[0].P; let bd = Infinity; P.forEach((p, i) => { const d = (p[0] - x) ** 2 + (p[2] - z) ** 2; if (d < bd) { bd = d; k.wegIdx = i; } }); }
     TF.karts.push(k);
   }
@@ -3427,7 +3473,7 @@ function tfEnde() {
 }
 
 // ---------- Ein Bild der Testfahrt ----------
-const tfZiel = new THREE.Vector3(), tfBlick = new THREE.Vector3();
+const tfZiel = new THREE.Vector3(), tfBlick = new THREE.Vector3(), tfQ = new THREE.Quaternion();
 function tfSchritt(dt) {
   const e = rennEingabe();
   tastenAlt.clear(); for (const t of tasten) tastenAlt.add(t);
@@ -3472,7 +3518,17 @@ function tfModell(k, e, dt) {
   const g = k.mod.g;
   g.position.set(k.x, k.y, k.z);
   g.rotation.set(k.pitch, k.kurs + k.gier, k.roll);
-  for (const r of k.mod.raeder) { r.w.rotation.x += vf * dt / 0.36; if (r.vorne) r.halter.rotation.y = -e.lenk * 0.35; }
+  // Räder: beim kräftigen Anfahren drehen sie durch, beim harten Bremsen blockieren sie fast
+  let radSoll = vf;
+  if (!k.luft) {
+    if (e.gas > 0.5 && vf >= 0 && vf < 14) radSoll += (1 - vf / 14) * 16 * e.gas;
+    if (k.boost > 0) radSoll += 8;
+    if (k.drift) radSoll += 5;
+    if (e.bremse > 0.3 && vf > 5) radSoll *= 0.25;
+  } else radSoll = k.radTempo * Math.pow(0.6, dt) + (e.gas > 0.5 ? 20 * dt : 0);
+  k.radTempo += (radSoll - k.radTempo) * Math.min(1, dt * 10);
+  for (const r of k.mod.raeder) { r.w.rotation.x += k.radTempo * dt / (r.vorne ? 0.32 : 0.4); if (r.vorne) r.halter.rotation.y = -e.lenk * 0.35; }
+  for (const r of k.mod.glbRaeder || []) { r.winkel += k.radTempo * dt / 0.38; r.o.quaternion.copy(r.basis).multiply(tfQ.setFromAxisAngle(r.achse, r.winkel)); }
   const stufe = DRIFT_STUFEN.find(([zeitBis]) => k.driftLad >= zeitBis);
   k.mod.funken.visible = !!k.drift && !k.luft && k.driftLad > 0.3;
   if (k.mod.funken.visible) { k.mod.funken.material.color.set(stufe ? stufe[2] : 0xffffaa); k.mod.funken.scale.setScalar((stufe ? 1 : 0.6) + Math.random() * 0.6); }
