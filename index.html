@@ -1530,8 +1530,8 @@ const SLOTS = [
   ['titelbild', 'Titelhintergrund', 'image/*'],
   ['figur', 'Figur im Hauptbildschirm (GLB)', '.glb,model/gltf-binary'],
   ['spielfigur', 'Spielfigur für den Charakter-Editor (GLB)', '.glb,model/gltf-binary'],
-  ['schildNeu', 'Objekt „Neues Spiel“ (GLB-Modell oder Bild)', '.glb,model/gltf-binary,image/*'],
-  ['schildEinst', 'Objekt „Einstellungen“ (GLB-Modell oder Bild)', '.glb,model/gltf-binary,image/*'],
+  ['schildNeu', 'Objekt „Neues Spiel“ (Bild als 2D-Grafik, am besten PNG mit Transparenz – oder GLB-Modell)', '.glb,model/gltf-binary,image/*'],
+  ['schildEinst', 'Objekt „Einstellungen“ (Bild als 2D-Grafik, am besten PNG mit Transparenz – oder GLB-Modell)', '.glb,model/gltf-binary,image/*'],
   ['podest', 'Podest in der Lobby (GLB)', '.glb,model/gltf-binary'],
   ...Array.from({ length: 8 }, (_, i) => ['platz:' + (i + 1), `Platzanzeige „${i + 1}.“ (Bild, PNG mit Transparenz)`, 'image/*']),
   ['lobbyHintergrund', 'Hintergrund Lobby-Fenster', 'image/*'],
@@ -1562,8 +1562,8 @@ async function baueEinst() {
     ['titel', 'Name (für den Dateinamen des Spielpakets)', 'text'], ['schwenk', 'Kameraschwenk (Grad)', 'number', 1], ['titelZoom', 'Zoom Titelhintergrund', 'number', 0.05],
     ['figurHoehe', 'Figurgröße', 'number', 0.1], ['perspektive', 'Perspektive (0 = gleich groß, 1 = echt)', 'number', 0.05], ['tempo', 'Laufgeschwindigkeit', 'number', 0.1], ['musik', 'Musiklautstärke (0–1)', 'number', 0.05],
     ['uebergang', 'Überblendung (Sek.)', 'number', 0.1],
-    ['schildNeuGroesse', '„Neues Spiel“: Höhe des Modells (m)', 'number', 0.1], ['schildNeuDreh', '„Neues Spiel“: Drehung (Grad)', 'number', 15],
-    ['schildEinstGroesse', '„Einstellungen“: Höhe des Modells (m)', 'number', 0.1], ['schildEinstDreh', '„Einstellungen“: Drehung (Grad)', 'number', 15]
+    ['schildNeuGroesse', '„Neues Spiel“: Höhe des Modells / Bilds (m)', 'number', 0.1], ['schildNeuDreh', '„Neues Spiel“: Drehung (Grad)', 'number', 15],
+    ['schildEinstGroesse', '„Einstellungen“: Höhe des Modells / Bilds (m)', 'number', 0.1], ['schildEinstDreh', '„Einstellungen“: Drehung (Grad)', 'number', 15]
   ];
   $('#allg').innerHTML = allg.map(([k, l, typ, step]) => `<label class="feld">${esc(l)}<input data-g="${k}" type="${typ}" ${step ? `step="${step}"` : ''} value="${esc(C[k])}"></label>`).join('')
     + `<label class="feld check"><input type="checkbox" data-g="laufbereichAnzeigen" ${C.laufbereichAnzeigen ? 'checked' : ''}>Laufbereich als gelbe Linie zeigen</label>`
@@ -2162,10 +2162,11 @@ function modellEinpassen(m, hoehe, dreh) {
   return aussen;
 }
 async function schildGrafik(sd) {
-  if (!sd.mat) return;
+  if (!sd.brettMat) return;
   const blob = await datei(sd.slot, [sd.pfad + '.glb', sd.pfad + '.png', sd.pfad + '.jpg', sd.pfad + '.webp']);
   if (sd.modell) { sd.g.remove(sd.modell); sd.modell = null; sd.mixer = null; }
   for (const t of sd.teile) t.visible = true;
+  sd.mat = sd.brettMat;
   if (blob && await istGlb(blob)) {
     try {
       const gltf = await parseGLB(await blob.arrayBuffer());
@@ -2177,7 +2178,20 @@ async function schildGrafik(sd) {
       return;
     } catch (e) { console.warn(e); sage('Das Modell für „' + sd.text + '“ konnte nicht geladen werden.'); }
   }
-  const tex = (await ladeTextur(blob)) || sd.standardTex;
+  // Eigenes Bild: ersetzt das 3D-Schild komplett – freistehende 2D-Grafik (PNG mit Transparenz), ohne Pfosten und Brett
+  const bild = blob && await ladeTextur(blob);
+  if (bild) {
+    const h = C[sd.slot + 'Groesse'] || 1.8, asp = bild.image.width / bild.image.height;
+    const mat = new THREE.MeshStandardMaterial({ map: bild, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, roughness: 0.85, emissive: 0xffffff, emissiveMap: bild, emissiveIntensity: 0 });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(h * asp, h), mat);
+    m.position.y = h / 2; m.rotation.y = deg(C[sd.slot + 'Dreh'] || 0);
+    m.castShadow = true;
+    m.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: bild, alphaTest: 0.5 });
+    sd.modell = m; sd.g.add(m); sd.mat = mat;
+    for (const t of sd.teile) t.visible = false;
+    return;
+  }
+  const tex = sd.standardTex;
   sd.mat.map = tex; sd.mat.emissiveMap = tex; sd.mat.needsUpdate = true;
   const asp = tex.image.width / tex.image.height;
   sd.brett.scale.x = THREE.MathUtils.clamp(0.64 * asp / 1.5, 0.4, 2);
@@ -2199,7 +2213,7 @@ function baueSchilder() {
     brett.position.y = 1.4; brett.castShadow = true; g.add(brett);
     g.position.set(sd.x, 0, sd.z);
     scene.add(g);
-    Object.assign(sd, { g, brett, mat: brettMat, standardTex: tex, teile: [pfosten, brett], modell: null, mixer: null, wackel: 0, nah: false });
+    Object.assign(sd, { g, brett, mat: brettMat, brettMat, standardTex: tex, teile: [pfosten, brett], modell: null, mixer: null, wackel: 0, nah: false });
     schildGrafik(sd);
   }
 }
