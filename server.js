@@ -179,6 +179,7 @@ async function api(befehl, req, res) {
             const ziel = path.join(ROOT, f);
             let alt = null; try { alt = fs.readFileSync(ziel); } catch (e) {}
             if (alt && alt.equals(buf)) continue;
+            fs.mkdirSync(path.dirname(ziel), { recursive: true });
             fs.writeFileSync(ziel + '.upload', buf); fs.renameSync(ziel + '.upload', ziel);
             geaendert.push(f);
           }
@@ -247,7 +248,7 @@ async function api(befehl, req, res) {
 const GITHUB_REPO = process.env.GITHUB_REPO || 'markuspinkall-ux/funracer';
 const GITHUB_ZWEIG = process.env.GITHUB_BRANCH || 'main';
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
-const UPDATE_DATEIEN = ['index.html', 'server.js', 'start.sh', 'install.sh'];
+const UPDATE_DATEIEN = ['index.html', 'server.js', 'start.sh', 'install.sh', 'standard/yebisu.glb'];
 const VERSION_DATEI = path.join(DATA, 'version.json');
 const ghKopf = () => ({ 'User-Agent': 'fun-racer-server', Accept: 'application/vnd.github+json', ...(GITHUB_TOKEN ? { Authorization: 'Bearer ' + GITHUB_TOKEN } : {}) });
 async function ghNeueste() {
@@ -265,7 +266,7 @@ async function ghDatei(sha, pfad) {
 }
 
 // Welche Dateien per Patch geändert werden dürfen (nie data/)
-const PATCH_REGEL = /^(index\.html|config\.json|server\.js|LIESMICH\.txt|start\.sh|install\.sh|assets\/[A-Za-z0-9ÄÖÜäöüß _.\-\/]+)$/;
+const PATCH_REGEL = /^(index\.html|config\.json|server\.js|LIESMICH\.txt|start\.sh|install\.sh|standard\/[A-Za-z0-9_.\-]+|assets\/[A-Za-z0-9ÄÖÜäöüß _.\-\/]+)$/;
 function dateiListe() {
   const liste = {};
   const pruefe = rel => { try { liste[rel] = crypto.createHash('sha1').update(fs.readFileSync(path.join(ROOT, rel))).digest('hex'); } catch (e) {} };
