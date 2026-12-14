@@ -1530,7 +1530,7 @@ async function baueEinst() {
   const fz = [];
   for (let i = 0; i < FAHRER_ANZAHL; i++) {
     const e = await dbGet('fahrer:' + i), f = fahrerListe()[i];
-    fz.push(`<div class="slot"><span><input data-fahrer-name="${i}" value="${esc(f.name)}" maxlength="20" aria-label="Name Platz ${i + 1}"></span><span class="st ${e ? 'ok' : ''}">${e ? esc(e.name) : 'leer (Standard-Kart)'}</span><span class="akt"><select data-fahrer-dreh="${i}" title="Drehung des Modells">${[0, 90, 180, 270].map(d => `<option value="${d}" ${+f.dreh === d ? 'selected' : ''}>${d}°</option>`).join('')}</select><label class="btn">GLB wählen<input type="file" accept=".glb,model/gltf-binary" data-slot="fahrer:${i}"></label>${e ? `<button data-weg="fahrer:${i}">Entfernen</button>` : ''}</span></div>`);
+    fz.push(`<div class="slot"><span><input data-fahrer-name="${i}" value="${esc(f.name)}" maxlength="20" aria-label="Name Platz ${i + 1}"></span><span class="st ${e ? 'ok' : ''}">${e ? esc(e.name) : 'leer (Standard-Kart)'}</span><span class="akt"><select data-fahrer-dreh="${i}" title="Drehung des Modells">${[0, 90, 180, 270].map(d => `<option value="${d}" ${+f.dreh === d ? 'selected' : ''}>${d}°</option>`).join('')}</select><label class="btn" title="Räder des Modells (Namen mit wheel/rad/reifen/tire) bekommen Profilrillen"><input type="checkbox" data-fahrer-profil="${i}" ${f.profil !== false ? 'checked' : ''}> Profil</label><label class="btn">GLB wählen<input type="file" accept=".glb,model/gltf-binary" data-slot="fahrer:${i}"></label>${e ? `<button data-weg="fahrer:${i}">Entfernen</button>` : ''}</span></div>`);
   }
   $('#fahrerSlots').innerHTML = fz.join('');
   const allg = [
@@ -1586,6 +1586,11 @@ $('#einst').addEventListener('change', async e => {
     const i = +el.dataset.fahrerName;
     fahrerListe()[i].name = el.value.trim().slice(0, 20) || 'Fahrer ' + (i + 1);
     speichere(); if (i === fahrerWahl) $('#fahrerName').textContent = fahrerListe()[i].name;
+    return;
+  }
+  if (el.dataset.fahrerProfil != null) {
+    const i = +el.dataset.fahrerProfil;
+    fahrerListe()[i].profil = el.checked; speichere(); if (i === fahrerWahl) vorschauLaden();
     return;
   }
   if (el.dataset.fahrerDreh != null) {
@@ -2262,7 +2267,7 @@ function fahrerInstanz(vorlage, i) {
     const clip = vorlage.clips.find(c => /idle|steh|sit|fahr|drive/i.test(c.name)) || vorlage.clips[0];
     mixer.clipAction(clip).play();
   }
-  return { g: halter, mixer, glbRaeder: glbRaeder(halter) };
+  return { g: halter, mixer, glbRaeder: glbRaeder(halter, fahrerListe()[i].profil !== false) };
 }
 // Drehende Vorschau in der Lobby (zweites Bild im selben Canvas)
 const VS = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(32, 1.4, 0.1, 60), halter: new THREE.Group(), geladen: -1, mixer: null };
@@ -2562,27 +2567,65 @@ function reifenMaterial() {
 }
 // Räder in eigenen GLB-Modellen finden: Teile, die „wheel“, „rad“, „reifen“, „tire“ oder „tyre“ im Namen haben
 const RAD_NAME = /wheel|tire|tyre|reifen|(^|[^a-z])rad([^a-z]|$)|felge|rim/i;
-function glbRaeder(halter) {
+// Profilrillen nachträglich auf einen Reifen legen – unabhängig von den Texturkoordinaten des Modells:
+// der Shader rechnet den Winkel um die Radachse aus und zeichnet daraus Rillen auf die Lauffläche.
+function profilMaterial(alt, achse, mitte, rmax, breite) {
+  const m = alt.clone();
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, { uAchse: { value: achse }, uMitte: { value: mitte }, uRmax: { value: rmax }, uBreite: { value: breite } });
+    sh.vertexShader = 'varying vec3 vProfilPos;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvProfilPos = position;');
+    sh.fragmentShader = 'uniform vec3 uAchse; uniform vec3 uMitte; uniform float uRmax; uniform float uBreite; varying vec3 vProfilPos;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        vec3 p = vProfilPos - uMitte; float ax = dot(p, uAchse); vec3 q = p - ax * uAchse;
+        vec3 b1 = normalize(abs(uAchse.y) < 0.9 ? cross(uAchse, vec3(0.0, 1.0, 0.0)) : cross(uAchse, vec3(1.0, 0.0, 0.0))); vec3 b2 = cross(uAchse, b1);
+        float r = length(q) / uRmax, w = atan(dot(q, b2), dot(q, b1)) / 6.2831853;
+        if (r > 0.78) {
+          float rille = step(0.6, fract(w * 22.0 + abs(ax) / max(uBreite, 0.0001) * 0.9));
+          float hell = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+          vec3 ziel = hell < 0.3 ? diffuseColor.rgb + vec3(0.2) : diffuseColor.rgb * 0.4;
+          diffuseColor.rgb = mix(diffuseColor.rgb, ziel, rille * smoothstep(0.78, 0.86, r));
+        }
+      }`);
+  };
+  m.customProgramCacheKey = () => 'reifenprofil';
+  return m;
+}
+function glbRaeder(halter, profil) {
   halter.updateMatrixWorld(true);
   const gefunden = [];
   halter.traverse(o => {
     if (!RAD_NAME.test(o.name || '') || o.isSkinnedMesh) return;
-    for (let p = o.parent; p; p = p.parent) if (gefunden.some(f => f.o === p)) return;   // nur das oberste Teil eines Rads
-    gefunden.push({ o });
+    for (let p = o.parent; p; p = p.parent) if (gefunden.includes(p)) return;   // nur das oberste Teil eines Rads
+    gefunden.push(o);
   });
-  const hq = halter.getWorldQuaternion(new THREE.Quaternion()).invert();
-  return gefunden.map(({ o }) => {
-    // Drehpunkt in die Radmitte legen, falls das Modell ihn woanders hat
-    if (o.isMesh && o.geometry) {
-      o.geometry.computeBoundingBox();
-      const c = o.geometry.boundingBox.getCenter(new THREE.Vector3());
-      if (c.lengthSq() > 1e-8) { o.geometry = o.geometry.clone(); o.geometry.translate(-c.x, -c.y, -c.z); o.position.add(c.multiply(o.scale).applyQuaternion(o.quaternion)); o.updateMatrixWorld(true); }
-    }
-    // Achse = Querachse des Karts, umgerechnet in die Lage des Rads
-    const q = hq.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion()));
-    const achse = new THREE.Vector3(1, 0, 0).applyQuaternion(q.invert()).normalize();
-    const pos = o.getWorldPosition(new THREE.Vector3()).applyMatrix4(halter.matrixWorld.clone().invert());
-    return { o, achse, basis: o.quaternion.clone(), vorne: pos.z > 0, winkel: 0 };
+  const hInv = halter.matrixWorld.clone().invert(), hq = halter.getWorldQuaternion(new THREE.Quaternion()).invert();
+  return gefunden.map(o => {
+    const parent = o.parent;
+    // Radmitte (Welt) aus der Hülle des Rads
+    const mitteW = new THREE.Box3().setFromObject(o, true).getCenter(new THREE.Vector3());
+    // Drehpunkt in die Radmitte: ein Halter zwischen Rad und Eltern, der sich dreht
+    const dreh = new THREE.Group(); dreh.name = 'Raddrehung';
+    const mitteP = parent.worldToLocal(mitteW.clone());
+    dreh.position.copy(mitteP);
+    parent.add(dreh); dreh.add(o); o.position.sub(mitteP);
+    dreh.updateMatrixWorld(true);
+    // Achse = Querachse des Karts in der Lage des Halters
+    const qd = hq.clone().multiply(dreh.getWorldQuaternion(new THREE.Quaternion()));
+    const achse = new THREE.Vector3(1, 0, 0).applyQuaternion(qd.invert()).normalize();
+    if (profil) o.traverse(m => {
+      if (!m.isMesh || m.isSkinnedMesh || !m.geometry || !m.geometry.attributes.position) return;
+      // Achse und Mitte in die Lage des Teils umrechnen
+      const qm = m.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(halter.getWorldQuaternion(new THREE.Quaternion()));
+      const achseM = new THREE.Vector3(1, 0, 0).applyQuaternion(qm).normalize();
+      const mitteM = m.worldToLocal(mitteW.clone());
+      const pos = m.geometry.attributes.position, v = new THREE.Vector3();
+      let rmax = 0, amax = 0;
+      for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).sub(mitteM); const ax = v.dot(achseM); amax = Math.max(amax, Math.abs(ax)); rmax = Math.max(rmax, v.addScaledVector(achseM, -ax).length()); }
+      if (rmax <= 0) return;
+      m.material = Array.isArray(m.material) ? m.material.map(x => profilMaterial(x, achseM, mitteM, rmax, amax * 2)) : profilMaterial(m.material, achseM, mitteM, rmax, amax * 2);
+    });
+    const pos = dreh.getWorldPosition(new THREE.Vector3()).applyMatrix4(hInv);
+    return { o: dreh, achse, basis: dreh.quaternion.clone(), vorne: pos.z > 0, winkel: 0 };
   });
 }
 
