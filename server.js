@@ -247,7 +247,7 @@ async function api(befehl, req, res) {
 const GITHUB_REPO = process.env.GITHUB_REPO || 'markuspinkall-ux/funracer';
 const GITHUB_ZWEIG = process.env.GITHUB_BRANCH || 'main';
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
-const UPDATE_DATEIEN = ['index.html', 'server.js', 'start.sh'];
+const UPDATE_DATEIEN = ['index.html', 'server.js', 'start.sh', 'install.sh'];
 const VERSION_DATEI = path.join(DATA, 'version.json');
 const ghKopf = () => ({ 'User-Agent': 'fun-racer-server', Accept: 'application/vnd.github+json', ...(GITHUB_TOKEN ? { Authorization: 'Bearer ' + GITHUB_TOKEN } : {}) });
 async function ghNeueste() {
@@ -265,11 +265,11 @@ async function ghDatei(sha, pfad) {
 }
 
 // Welche Dateien per Patch geändert werden dürfen (nie data/)
-const PATCH_REGEL = /^(index\.html|config\.json|server\.js|LIESMICH\.txt|start\.sh|assets\/[A-Za-z0-9ÄÖÜäöüß _.\-\/]+)$/;
+const PATCH_REGEL = /^(index\.html|config\.json|server\.js|LIESMICH\.txt|start\.sh|install\.sh|assets\/[A-Za-z0-9ÄÖÜäöüß _.\-\/]+)$/;
 function dateiListe() {
   const liste = {};
   const pruefe = rel => { try { liste[rel] = crypto.createHash('sha1').update(fs.readFileSync(path.join(ROOT, rel))).digest('hex'); } catch (e) {} };
-  for (const f of ['index.html', 'config.json', 'server.js', 'LIESMICH.txt', 'start.sh']) pruefe(f);
+  for (const f of ['index.html', 'config.json', 'server.js', 'LIESMICH.txt', 'start.sh', 'install.sh']) pruefe(f);
   const lauf = dir => {
     let eintraege = [];
     try { eintraege = fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }); } catch (e) { return; }
@@ -294,7 +294,7 @@ function datei(req, res, pfad) {
   const voll = path.join(ROOT, rel);
   const erste = rel.split(path.sep)[0];
   // nie ausliefern: data-Ordner, Server-Skript, versteckte Dateien
-  if (!voll.startsWith(ROOT + path.sep) || erste === 'data' || rel === 'server.js' || rel === 'start.sh' || rel.split(path.sep).some(t => t.startsWith('.'))) {
+  if (!voll.startsWith(ROOT + path.sep) || erste === 'data' || rel === 'server.js' || rel === 'start.sh' || rel === 'install.sh' || rel.split(path.sep).some(t => t.startsWith('.'))) {
     res.writeHead(404); return res.end('Nicht gefunden');
   }
   fs.stat(voll, (err, st) => {

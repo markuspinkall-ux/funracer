@@ -285,6 +285,13 @@ body{background:#000}
   <div class="box">
     <header><h2>Einstellungen</h2><button id="einstZu">Schließen</button></header>
     <div class="inhalt">
+      <div id="einrichtBereich" class="hide">
+        <h3>Server einrichten (einmalig)</h3>
+        <p class="hinweis">Auf dem Gibeon-OS-Server ein Terminal öffnen und diesen Befehl einfügen. Er installiert bei Bedarf Node.js, holt das Spiel, richtet es als Dienst ein (läuft immer, startet nach Updates und Neustarts von selbst) und öffnet die Firewall. Danach nur noch Port 3000 im eero auf den Server weiterleiten – die IP zeigt dir das Skript am Ende an.</p>
+        <pre id="einrichtBefehl" style="white-space:pre-wrap;word-break:break-all;background:#0b090d;border:1px solid #3a3240;border-radius:8px;padding:10px;font-size:14px;margin:6px 0">curl -fsSL https://raw.githubusercontent.com/markuspinkall-ux/funracer/main/install.sh | sudo sh</pre>
+        <button id="einrichtKopie">Befehl kopieren</button>
+        <p class="hinweis">Danach die Seite öffnen, dich als Erster registrieren (= Admin) und hier unter „Spielpaket (ZIP) einspielen“ deine Grafiken, Fahrer und Strecken hochladen.</p>
+      </div>
       <div id="patchBereich" class="hide">
         <h3>Server aktualisieren (Patch)</h3>
         <p class="hinweis">Spielt nur geänderte Dateien auf deinem Server ein – Konten und Daten (Ordner data/) bleiben unangetastet. „Aktuellen Stand veröffentlichen“ nimmt deine Einstellungen und Dateien aus diesem Browser. „Spielpaket einspielen“ nimmt eine ZIP, z. B. die neueste Version aus der Vorschau.</p>
@@ -1484,6 +1491,7 @@ async function baueEinst() {
   $('#slots').innerHTML = zeilen.join('');
   $('#sbEinstieg').classList.toggle('hide', !istAdmin());
   $('#patchBereich').classList.toggle('hide', !(serverDa && spielerAdmin));
+  $('#einrichtBereich').classList.toggle('hide', !istAdmin() || serverDa);
   if (serverDa && spielerAdmin) ghPruefen();
   const fz = [];
   for (let i = 0; i < FAHRER_ANZAHL; i++) {
@@ -3794,7 +3802,7 @@ async function sammleDateien() {
     liste.push({ pfad, daten: blob });
     dateien[key] = pfad;
   }
-  for (const f of ['server.js', 'start.sh']) { try { const r = await fetch(f, { cache: 'no-store' }); if (r.ok) { const t = await r.text(); if (t.length > 20 && !t.includes('<!DOCTYPE')) liste.push({ pfad: f, daten: new Blob([t]) }); } } catch (e) {} }
+  for (const f of ['server.js', 'start.sh', 'install.sh']) { try { const r = await fetch(f, { cache: 'no-store' }); if (r.ok) { const t = await r.text(); if (t.length > 20 && !t.includes('<!DOCTYPE')) liste.push({ pfad: f, daten: new Blob([t]) }); } } catch (e) {} }
   liste.push({ pfad: 'LIESMICH.txt', daten: new Blob(['Spiel auf dem Server starten:\n\n  1. Ordner auf den Server kopieren (z. B. ~/adventure).\n  2. Dort im Terminal:  sh start.sh   (oder: node server.js)\n     start.sh startet den Server nach einem Patch automatisch neu.\n     Anderer Port:  PORT=8080 sh start.sh\n  3. Im Browser:  http://<server>:3000\n\nUpdates: im Spiel als Admin anmelden → Einstellungen → „Spielpaket auf Server einspielen“.\nKonten liegen im Ordner data/ – der wird beim Patchen nie angefasst.\n']) });
   if (!dateien.intro) { try { const r = await fetch('assets/intro.mp4'); if (r.ok) { liste.push({ pfad: 'assets/intro.mp4', daten: await r.blob() }); dateien.intro = 'assets/intro.mp4'; } } catch (e) {} }
   liste.push({ pfad: 'config.json', daten: new Blob([JSON.stringify({ ...C, dateien }, null, 2)], { type: 'application/json' }) });
@@ -3822,6 +3830,12 @@ async function ghPruefen(leise) {
     if (!aktuell && leise) sage(`Spiel-Update verfügbar: „${neu.nachricht}“ – Einstellungen → Update von GitHub`, 6);
   } catch (e) { $('#ghStatus').textContent = 'Update-Prüfung nicht möglich: ' + e.message; }
 }
+$('#einrichtKopie').addEventListener('click', async () => {
+  const t = $('#einrichtBefehl').textContent;
+  try { await navigator.clipboard.writeText(t); $('#einrichtKopie').textContent = 'Kopiert ✓'; }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('#einrichtBefehl')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); $('#einrichtKopie').textContent = 'Markiert – mit Strg+C kopieren'; }
+  setTimeout(() => $('#einrichtKopie').textContent = 'Befehl kopieren', 2500);
+});
 $('#ghUpdate').addEventListener('click', async () => {
   const k = $('#ghUpdate'); k.disabled = true;
   $('#ghStatus').textContent = 'Lade Update von GitHub …';
