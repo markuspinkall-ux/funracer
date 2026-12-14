@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Adventure</title>
-<meta name="claude:search" content="Browser-Adventure mit einer 3D-Figur vor gemalten Hintergründen. Nach einem Intro-Video steuert man die Figur per Xbox-Controller, Tastatur oder Mausklick durch Räume mit fließenden Übergängen und Horror-Stimmung mit flackerndem Licht und Gewitter. Eigene Bilder, Figur und Musik lädt man im Einstellungsmenü. Point-and-Click-Horrorspiel.">
+<meta name="claude:search" content="Kart-Funracer im Browser: Startbildschirm mit steuerbarer Figur, Lobby mit Fahrerwahl, Streckeneditor mit Testfahrt, Items und eigener Musik. Eigene Grafiken und GLB-Modelle lädt man im Einstellungsmenü.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -331,7 +331,7 @@ body{background:#000}
         <button id="ghUpdate" class="hide">Jetzt aktualisieren</button>
       </div>
       <h3>Dauerhaft speichern</h3>
-      <p class="hinweis">Alles, was du hier einstellst, merkt sich dieser Browser automatisch. Für immer und überall: „Spielpaket herunterladen“ packt das komplette Spiel mit deinen Dateien und allen Einstellungen (Räume, Hindernisse, Fenster, Laufbereiche) in eine ZIP. Entpackt auf deinem Server ist dort alles fest drin – für dich und jeden Spieler. „Spielpaket laden“ holt eine solche ZIP in einen anderen Browser zurück.</p>
+      <p class="hinweis">Alles, was du hier einstellst, merkt sich dieser Browser automatisch. Für immer und überall: „Spielpaket herunterladen“ packt das komplette Spiel mit deinen Dateien und allen Einstellungen (Grafiken, Musik, Fahrer, Strecken, Items) in eine ZIP. Entpackt auf deinem Server ist dort alles fest drin – für dich und jeden Spieler. „Spielpaket laden“ holt eine solche ZIP in einen anderen Browser zurück.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button id="paketHer">Spielpaket herunterladen (ZIP)</button><label class="btn">Spielpaket laden<input id="paketLaden" type="file" accept=".zip,application/zip" style="display:none"></label></div>
       <p class="hinweis" id="paketStatus"></p>
       <h3>Dateien</h3>
@@ -344,7 +344,8 @@ body{background:#000}
       <div class="felder" id="allg"></div>
       <div class="hide"><div id="raeume"></div><button id="raumNeu">+ Raum hinzufügen</button></div>
       <h3>Zurücksetzen</h3>
-      <button id="reset">Raum- und Spieleinstellungen zurücksetzen</button>
+      <p class="hinweis">Setzt die allgemeinen Einstellungen zurück. Strecken, Cups, Items, Fahrer und hochgeladene Dateien bleiben.</p>
+      <button id="reset">Allgemeine Einstellungen zurücksetzen</button>
     </div>
   </div>
 </div>
@@ -712,14 +713,87 @@ function spiele(name, fade = 0.25) {
 const musik = new Audio(); musik.loop = true;
 const donner = new Audio();
 let musikQuelle = '';
-async function setzeMusik(key, pfade) {
+async function setzeMusik(key, pfade, ersatz) {
+  if (musikQuelle === key && (!musik.paused || SYN.art)) return;
   const blob = await datei(key, pfade);
-  if (!blob) return;
-  if (musikQuelle === key && !musik.paused) return;
+  if (!blob) {
+    if (ersatz === undefined) ersatz = key === 'rennmusik' ? 'renn' : 'titel';
+    if (!ersatz) return;                       // nichts ändern (z. B. Lobby ohne eigene Musik)
+    musikQuelle = key;
+    if (!musik.paused) tween(0.8, k => musik.volume = C.musik * (1 - k), () => musik.pause());
+    synthMusik(ersatz);
+    return;
+  }
+  synthMusik('');
   const url = URL.createObjectURL(blob);
   musikQuelle = key;
   const start = () => { musik.src = url; musik.volume = 0; musik.play().catch(() => {}); tween(1.2, k => musik.volume = C.musik * k); };
   if (!musik.paused && musik.src) tween(0.8, k => musik.volume = C.musik * (1 - k), start); else start();
+}
+// Welche Musik gerade läuft, hängt davon ab, wo man ist
+function musikFuerZustand() {
+  if (zustand === 'testfahrt' || zustand === 'rennen') setzeMusik('rennmusik', ['assets/rennmusik.mp3', 'assets/rennmusik.ogg']);
+  else if (lobbyOffen()) setzeMusik('lobbymusik', ['assets/lobbymusik.mp3', 'assets/lobbymusik.ogg'], null);
+  else setzeMusik('musik', ['assets/musik.mp3', 'assets/musik.ogg']);
+}
+
+// ---------- Eingebaute Melodie (wenn keine eigene Musik hochgeladen ist) ----------
+// Kleiner Sequenzer: Akkordfolge C – G – Am – F, Bass, Arpeggio-Melodie und Schlagzeug.
+// „titel“ ist gemütlich, „renn“ schnell und treibend.
+const SYN = { art: '', wunsch: '', gain: null, timer: null, t: 0, schritt: 0, rauschen: null };
+const SYN_AKKORDE = [[48, [0, 4, 7, 12]], [43, [0, 4, 7, 12]], [45, [0, 3, 7, 12]], [41, [0, 4, 7, 12]]];
+const SYN_MELODIE = [0, 1, 2, 3, 2, 1, 2, 3];
+function synthMusik(art) {
+  SYN.wunsch = art;
+  if (!ac) return;                     // startet, sobald der Ton freigegeben ist
+  if (SYN.art === art) return;
+  if (SYN.gain) { const g = SYN.gain; g.gain.setTargetAtTime(0, ac.currentTime, 0.25); setTimeout(() => g.disconnect(), 1500); SYN.gain = null; }
+  clearInterval(SYN.timer); SYN.timer = null; SYN.art = art;
+  if (!art) return;
+  if (!SYN.rauschen) { const n = ac.sampleRate * 0.3, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; SYN.rauschen = b; }
+  SYN.gain = ac.createGain(); SYN.gain.gain.value = 0; SYN.gain.connect(ac.destination);
+  SYN.gain.gain.setTargetAtTime(C.musik * 0.9, ac.currentTime, 0.6);
+  SYN.t = ac.currentTime + 0.1; SYN.schritt = 0;
+  SYN.timer = setInterval(synthPlanen, 50);
+}
+function synthTon(midi, t, dauer, typ, laut, ziel) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = typ; o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(laut, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0008, t + dauer);
+  o.connect(g).connect(ziel); o.start(t); o.stop(t + dauer + 0.05);
+}
+function synthTrommel(art, t, ziel) {
+  if (art === 'kick') {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.14);
+    g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+    o.connect(g).connect(ziel); o.start(t); o.stop(t + 0.22);
+    return;
+  }
+  const q = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  q.buffer = SYN.rauschen;
+  f.type = art === 'hat' ? 'highpass' : 'bandpass'; f.frequency.value = art === 'hat' ? 7000 : 1800;
+  const dauer = art === 'hat' ? 0.04 : 0.16;
+  g.gain.setValueAtTime(art === 'hat' ? 0.18 : 0.45, t); g.gain.exponentialRampToValueAtTime(0.001, t + dauer);
+  q.connect(f).connect(g).connect(ziel); q.start(t); q.stop(t + dauer + 0.02);
+}
+function synthPlanen() {
+  if (!ac || !SYN.gain) return;
+  const renn = SYN.art === 'renn', bpm = renn ? 150 : 104, sechzehntel = 60 / bpm / 4, ziel = SYN.gain;
+  if (SYN.t < ac.currentTime - 0.5) SYN.t = ac.currentTime + 0.05;          // nach Pause (Tab im Hintergrund) neu einsetzen
+  while (SYN.t < ac.currentTime + 0.25) {
+    const s = SYN.schritt % 64, takt = Math.floor(s / 16), im = s % 16, t = SYN.t;
+    const [grund, akk] = SYN_AKKORDE[takt];
+    // Bass
+    if (im % 4 === 0) synthTon(grund - 12 + (im === 8 && renn ? 12 : 0), t, sechzehntel * 3, renn ? 'sawtooth' : 'triangle', renn ? 0.13 : 0.22, ziel);
+    if (renn && (im === 6 || im === 14)) synthTon(grund, t, sechzehntel * 1.5, 'sawtooth', 0.09, ziel);
+    // Melodie: Arpeggio in Achteln, im Renntempo eine Oktave höher und spitzer
+    if (im % 2 === 0) { const ton = grund + 12 + akk[SYN_MELODIE[im / 2]]; synthTon(ton + (renn ? 12 : 0), t, sechzehntel * (renn ? 1.6 : 2.6), renn ? 'square' : 'triangle', renn ? 0.045 : 0.07, ziel); }
+    // Schlagzeug
+    if (renn) { if (im % 4 === 0) synthTrommel('kick', t, ziel); if (im === 4 || im === 12) synthTrommel('snare', t, ziel); if (im % 2 === 1) synthTrommel('hat', t, ziel); }
+    else { if (im === 0 || im === 8) synthTrommel('kick', t, ziel); if (im % 4 === 2) synthTrommel('hat', t, ziel); }
+    SYN.t += sechzehntel; SYN.schritt++;
+  }
 }
 async function ladeDonner() {
   const blob = await datei('donner', ['assets/donner.mp3', 'assets/donner.ogg']);
@@ -744,11 +818,12 @@ function audioStart() {
     }
     if (ac.state === 'suspended' && !stumm) ac.resume();
     if (stumm) ac.suspend();
+    if (SYN.wunsch && SYN.art !== SYN.wunsch) synthMusik(SYN.wunsch);
   } catch (e) {}
 }
 function tonFreigeben() {
   audioStart();
-  if (musik.src && musik.paused && (zustand === 'titel' || zustand === 'spiel')) musik.play().catch(() => {});
+  if (musik.src && musik.paused && !SYN.art && !SYN.wunsch && (zustand === 'titel' || zustand === 'spiel')) musik.play().catch(() => {});
   const v = $('#vid');
   if (zustand === 'intro' && v.muted && !stumm) { v.muted = false; }
 }
@@ -891,8 +966,9 @@ function lobbyOeffnen() {
   $('#lobbyFenster').classList.remove('hide');
   bewegt = false; ziel = null; pfad = [];
   vorschauLaden();
+  musikFuerZustand();
 }
-function lobbySchliessen() { $('#lobbyFenster').classList.add('hide'); }
+function lobbySchliessen() { $('#lobbyFenster').classList.add('hide'); if (musikQuelle === 'lobbymusik') { musikQuelle = ''; musikFuerZustand(); } }
 $('#lobbyZu').addEventListener('click', () => lobbySchliessen());
 function geheDurch(seite) {
   const id = seite === 'rechts' ? raum.rechts : raum.links;
@@ -1531,14 +1607,14 @@ const SLOTS = [
   ['logo', 'Logo (PNG mit Transparenz)', 'image/*'],
   ['titelbild', 'Titelhintergrund', 'image/*'],
   ['figur', 'Figur im Hauptbildschirm (GLB)', '.glb,model/gltf-binary'],
-  ['spielfigur', 'Spielfigur für den Charakter-Editor (GLB)', '.glb,model/gltf-binary'],
   ['schildNeu', 'Objekt „Neues Spiel“ (Bild als 2D-Grafik, am besten PNG mit Transparenz – oder GLB-Modell)', '.glb,model/gltf-binary,image/*'],
   ['schildEinst', 'Objekt „Einstellungen“ (Bild als 2D-Grafik, am besten PNG mit Transparenz – oder GLB-Modell)', '.glb,model/gltf-binary,image/*'],
   ['podest', 'Podest in der Lobby (GLB)', '.glb,model/gltf-binary'],
   ...Array.from({ length: 8 }, (_, i) => ['platz:' + (i + 1), `Platzanzeige „${i + 1}.“ (Bild, PNG mit Transparenz)`, 'image/*']),
   ['lobbyHintergrund', 'Hintergrund Lobby-Fenster', 'image/*'],
-  ['musik', 'Titelmusik', 'audio/*'],
-  ['donner', 'Donnergeräusch (leer = eingebauter Donner)', 'audio/*']
+  ['musik', 'Musik im Startbildschirm (leer = eingebaute Melodie)', 'audio/*'],
+  ['lobbymusik', 'Musik in der Lobby (leer = Startmusik läuft weiter)', 'audio/*'],
+  ['rennmusik', 'Musik bei Rennen und Testfahrt (leer = eingebaute Melodie)', 'audio/*']
 ];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 async function slotZeile(key, label, accept) {
@@ -1563,7 +1639,6 @@ async function baueEinst() {
   const allg = [
     ['titel', 'Name (für den Dateinamen des Spielpakets)', 'text'], ['schwenk', 'Kameraschwenk (Grad)', 'number', 1], ['titelZoom', 'Zoom Titelhintergrund', 'number', 0.05],
     ['figurHoehe', 'Figurgröße', 'number', 0.1], ['perspektive', 'Perspektive (0 = gleich groß, 1 = echt)', 'number', 0.05], ['tempo', 'Laufgeschwindigkeit', 'number', 0.1], ['musik', 'Musiklautstärke (0–1)', 'number', 0.05],
-    ['uebergang', 'Überblendung (Sek.)', 'number', 0.1],
     ['schildNeuGroesse', '„Neues Spiel“: Höhe des Modells / Bilds (m)', 'number', 0.1], ['schildNeuDreh', '„Neues Spiel“: Drehung (Grad)', 'number', 15],
     ['schildEinstGroesse', '„Einstellungen“: Höhe des Modells / Bilds (m)', 'number', 0.1], ['schildEinstDreh', '„Einstellungen“: Drehung (Grad)', 'number', 15]
   ];
@@ -1645,7 +1720,7 @@ $('#einst').addEventListener('change', async e => {
     if (/^schild(Neu|Einst)(Groesse|Dreh)$/.test(el.dataset.g)) { const sd = SCHILDER.find(x => el.dataset.g.startsWith(x.slot)); if (sd) schildGrafik(sd); }
     if (el.dataset.g === 'titel') ladeLogo();
     if (el.dataset.g === 'figurHoehe') ladeFigur();
-    if (el.dataset.g === 'musik') musik.volume = C.musik;
+    if (el.dataset.g === 'musik') { musik.volume = C.musik; if (SYN.gain) SYN.gain.gain.value = C.musik * 0.9; }
     if (el.dataset.g === 'schwenk' || el.dataset.g === 'titelZoom') { if (zustand !== 'spiel' && bg) bg.userData.zoom = C.titelZoom; resize(); }
   } else if (el.dataset.r != null) {
     const r = C.raeume[+el.dataset.r];
@@ -1686,7 +1761,9 @@ $('#raumNeu').addEventListener('click', () => {
 $('#reset').addEventListener('click', e => {
   const b = e.target;
   if (b.dataset.sicher !== '1') { b.dataset.sicher = '1'; b.textContent = 'Wirklich zurücksetzen? (Dateien bleiben)'; return; }
-  C = structuredClone(STANDARD); speichere(); location.reload();
+  const behalten = {};
+  for (const k of ['strecken', 'cups', 'items', 'bibliothek', 'fahrer', 'dateien', 'itemKisteGlb', 'kisteGroesse', 'propellerGlb', 'propellerGroesse']) if (C[k] !== undefined) behalten[k] = C[k];
+  C = { ...structuredClone(STANDARD), ...behalten }; speichere(); location.reload();
 });
 async function anwenden(slot) {
   if (slot === 'schildNeu' || slot === 'schildEinst') { const sd = SCHILDER.find(x => x.slot === slot); if (sd) await schildGrafik(sd); return; }
@@ -1703,8 +1780,9 @@ async function anwenden(slot) {
     if (sfBasis) sage('Spielfigur ist bereit.', 3);
     else { const c = !$('#editor').classList.contains('hide') ? entwurf : charakter; if (c) bauAvatar({ ...STD_CHAR, ...c }); }
   }
-  else if (slot === 'musik') { if (zustand === 'titel') { musikQuelle = ''; setzeMusik('musik', []); } }
-  else if (slot === 'donner') await ladeDonner();
+  else if (slot === 'musik') { if (zustand === 'titel' && !lobbyOffen()) { musikQuelle = ''; musikFuerZustand(); } }
+  else if (slot === 'lobbymusik') { if (lobbyOffen()) { musikQuelle = ''; musikFuerZustand(); } }
+  else if (slot === 'rennmusik') { if (zustand === 'testfahrt' || zustand === 'rennen') { musikQuelle = ''; musikFuerZustand(); } }
   else if (slot.startsWith('raum:') && raum && slot === 'raum:' + raum.id) {
     const tex = (await ladeTextur(await datei(slot))) || farbTextur(raum.farbe || '#222');
     bg.material.map = tex; bg.material.needsUpdate = true; groesseBild(bg); machFenster(bg, raum);
@@ -2864,7 +2942,7 @@ function zumHauptmenue() {
     $('#rennHud').classList.add('hide'); $('#rennErgebnis').classList.add('hide'); $('#rennPause').classList.add('hide');
     $('#zahnrad').classList.remove('hide');
     if (angemeldet()) zeigeSpieler(); else zeigeLogin();
-    musikQuelle = ''; setzeMusik('musik', ['assets/musik.mp3', 'assets/musik.ogg']);
+    musikQuelle = ''; musikFuerZustand();
     f.style.opacity = 0;
   }, 600);
 }
@@ -3751,6 +3829,7 @@ async function tfStart() {
   TF.aktiv = true; zustand = 'testfahrt';
   $('#sbUi').classList.add('hide'); $('#tfHud').classList.remove('hide');
   motorStart();
+  musikFuerZustand();
   if (!W.start || (!s.objekte.some(o => o.typ === 'start') && !W.wege.length)) sage('Tipp: Setz ein „Start / Ziel“ oder zieh eine Straße – dort startet die Testfahrt.', 4);
 }
 function tfEnde() {
@@ -3764,6 +3843,7 @@ function tfEnde() {
   motorStop();
   $('#tfHud').classList.add('hide'); $('#sbUi').classList.remove('hide');
   zustand = 'baukasten';
+  musikQuelle = ''; musikFuerZustand();
 }
 
 // ---------- Ein Bild der Testfahrt ----------
@@ -4846,7 +4926,7 @@ $('#sbOeffnen').addEventListener('click', sbOeffnen);
 canvas.addEventListener('contextmenu', e => { if (zustand === 'baukasten') e.preventDefault(); });
 
 // ================= Spielpaket =================
-const ZIELPFAD = { podest: 'assets/podest', schildNeu: 'assets/schild-neues-spiel', schildEinst: 'assets/schild-einstellungen', lobbyHintergrund: 'assets/lobby-hintergrund', rennmusik: 'assets/rennmusik', spielfigur: 'assets/spielfigur', intro: 'assets/intro', logo: 'assets/logo', titelbild: 'assets/hintergrund', figur: 'assets/figur', musik: 'assets/musik', donner: 'assets/donner' };
+const ZIELPFAD = { podest: 'assets/podest', schildNeu: 'assets/schild-neues-spiel', schildEinst: 'assets/schild-einstellungen', lobbyHintergrund: 'assets/lobby-hintergrund', rennmusik: 'assets/rennmusik', lobbymusik: 'assets/lobbymusik', intro: 'assets/intro', logo: 'assets/logo', titelbild: 'assets/hintergrund', figur: 'assets/figur', musik: 'assets/musik' };
 function zielPfad(key, name) {
   const teile = (name || '').split('.');
   const ext = teile.length > 1 ? teile.pop().toLowerCase().replace(/[^a-z0-9]/g, '') : 'bin';
@@ -5094,7 +5174,7 @@ $('#paketLaden').addEventListener('change', async e => {
   setTimeout(() => spielfigurImHintergrund(), 1500);
   if (spielerName) await ladeCharakter();
     resize();
-  await Promise.all([ladeTitelbild(), ladeLogo(), ladeFigur(), ladeDonner()]);
+  await Promise.all([ladeTitelbild(), ladeLogo(), ladeFigur()]);
   klemme(figur.position);
   baueSchilder();
   bereit = true;
