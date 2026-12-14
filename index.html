@@ -925,6 +925,7 @@ const lobbyOffen = () => !$('#lobbyFenster').classList.contains('hide');
 const offen = () => !$('#einst').classList.contains('hide') || !$('#editor').classList.contains('hide') || lobbyOffen();
 addEventListener('keydown', e => {
   // Tippen in Eingabefeldern (Anmeldung) steuert nicht die Figur
+  if (lbModus && e.code === 'Escape') { lbModus = false; lbStart = null; bereich = { ...C.titelBereich }; sage('Abgebrochen.'); return; }
   if (e.target && e.target.closest && e.target.closest('input,textarea,select')) return;
   if (lobbyOffen() && $('#einst').classList.contains('hide')) {
     if (e.code === 'ArrowLeft') fahrerWechsel(-1);
@@ -958,10 +959,12 @@ canvas.addEventListener('pointermove', e => {
   { const r = canvas.getBoundingClientRect(); mausX = THREE.MathUtils.clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1); }
   if (fwModus && fwStart) { const uv = bildUV(e); if (uv) setzeFenster(uv); }
   if (hwModus && hwStart) hwVorschau(e);
+  if (lbModus && lbStart) { const p = lbPunkt(e); if (p) lbSetzen(lbStart, p); }
 });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('pointerdown', e => {
   if (hwModus) { hwDown(e); return; }
+  if (lbModus) { if (e.button === 0) { lbStart = lbPunkt(e); if (lbStart) { lbSetzen(lbStart, lbStart); canvas.setPointerCapture(e.pointerId); } } return; }
   if (!fwModus && e.button === 2) { angreifen('schlag'); return; }
   if (!fwModus && e.button === 1) { e.preventDefault(); angreifen('kick'); return; }
   if (e.button !== 0) return;
@@ -981,6 +984,13 @@ canvas.addEventListener('pointerdown', e => {
 });
 canvas.addEventListener('pointerup', e => {
   if (hwModus) { hwUp(e); return; }
+  if (lbModus && lbStart) {
+    lbModus = false; lbStart = null;
+    C.titelBereich = { x: +bereich.x.toFixed(2), z: +bereich.z.toFixed(2), w: +bereich.w.toFixed(2), t: +bereich.t.toFixed(2) };
+    lbUebernehmen(); speichere();
+    sage('Laufbereich gespeichert.');
+    return;
+  }
   if (fwModus && fwStart) { const uv = bildUV(e); if (uv) setzeFenster(uv); fwStart = null; speichere(); const f = raum.fenster; sage(`Fensterbereich gespeichert: x ${f.x.toFixed(3)}, y ${f.y.toFixed(3)}, Breite ${f.w.toFixed(3)}, Höhe ${f.h.toFixed(3)}`); }
 });
 
@@ -1128,6 +1138,21 @@ function hwUp(e) {
 
 // ---------- Fenster-Werkzeug (F2) ----------
 let fwModus = false, fwStart = null;
+// Laufbereich im Startbildschirm mit der Maus aufziehen (nur Admin)
+let lbModus = false, lbStart = null;
+function lbUebernehmen() {
+  if (zustand !== 'titel') return;
+  bereich = { ...C.titelBereich };
+  if (figur) { figur.position.x = THREE.MathUtils.clamp(figur.position.x, bereich.x, bereich.x + bereich.w); figur.position.z = THREE.MathUtils.clamp(figur.position.z, bereich.z, bereich.z + bereich.t); }
+  pfad = []; ziel = null;
+}
+function lbStarten() {
+  if (!istAdmin() || zustand !== 'titel') { sage('Den Laufbereich ziehst du im Startbildschirm.'); return; }
+  schliesseEinst(); lbModus = true; lbStart = null;
+  sage('Zieh mit der Maus (oder dem Finger) ein Rechteck auf dem Boden – da darf die Figur laufen. Esc bricht ab.', 6);
+}
+function lbPunkt(e) { strahl(e); return ray.ray.intersectPlane(BODEN, new THREE.Vector3()); }
+function lbSetzen(a, b) { bereich = { x: Math.min(a.x, b.x), z: Math.min(a.z, b.z), w: Math.max(0.3, Math.abs(b.x - a.x)), t: Math.max(0.3, Math.abs(b.z - a.z)) }; }
 function fensterModus(an) { canvas.classList.toggle('werkzeug', an || hwModus); fwModus = an; fwStart = null; $('#werkzeug').classList.toggle('hide', !an); if (an && hwModus) hindernisModus(false); }
 function bildUV(e) {
   if (!bg) return null;
@@ -1360,7 +1385,7 @@ const linie = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([0, 1,
 scene.add(linie);
 function zeichneBereich() {
   hindernisseSichtbar(hwModus || (!!C.laufbereichAnzeigen && zustand === 'spiel'));
-  linie.visible = !!C.laufbereichAnzeigen && (zustand === 'titel' || zustand === 'spiel');
+  linie.visible = (!!C.laufbereichAnzeigen || lbModus) && (zustand === 'titel' || zustand === 'spiel');
   if (!linie.visible) return;
   const b = bereich, a = linie.geometry.attributes.position;
   a.setXYZ(0, b.x, 0.01, b.z); a.setXYZ(1, b.x + b.w, 0.01, b.z); a.setXYZ(2, b.x + b.w, 0.01, b.z + b.t); a.setXYZ(3, b.x, 0.01, b.z + b.t);
@@ -1541,7 +1566,9 @@ async function baueEinst() {
     ['schildEinstGroesse', '„Einstellungen“: Höhe des Modells (m)', 'number', 0.1], ['schildEinstDreh', '„Einstellungen“: Drehung (Grad)', 'number', 15]
   ];
   $('#allg').innerHTML = allg.map(([k, l, typ, step]) => `<label class="feld">${esc(l)}<input data-g="${k}" type="${typ}" ${step ? `step="${step}"` : ''} value="${esc(C[k])}"></label>`).join('')
-    + `<label class="feld check"><input type="checkbox" data-g="laufbereichAnzeigen" ${C.laufbereichAnzeigen ? 'checked' : ''}>Laufbereich als gelbe Linie zeigen</label>`;
+    + `<label class="feld check"><input type="checkbox" data-g="laufbereichAnzeigen" ${C.laufbereichAnzeigen ? 'checked' : ''}>Laufbereich als gelbe Linie zeigen</label>`
+    + `<div class="feld" style="grid-column:1/-1"><b>Laufbereich der Figur im Startbildschirm</b> <button id="lbZiehen" type="button">Mit der Maus ziehen</button> <button id="lbStandard" type="button">Zurücksetzen</button></div>`
+    + [['x', 'Links (x)'], ['w', 'Breite'], ['z', 'Hinten (z)'], ['t', 'Tiefe']].map(([k, l]) => `<label class="feld">Laufbereich: ${l}<input data-tb="${k}" type="number" step="0.1" value="${esc(+(C.titelBereich || STD_BEREICH)[k].toFixed(2))}"></label>`).join('');
   const zeilenR = [];
   for (let i = 0; i < C.raeume.length; i++) zeilenR.push(await raumKarte(C.raeume[i], i));
   $('#raeume').innerHTML = zeilenR.join('');
@@ -1607,6 +1634,10 @@ $('#einst').addEventListener('change', async e => {
     return;
   }
   const wert = el.type === 'checkbox' ? el.checked : el.type === 'number' ? (parseFloat(el.value) || 0) : el.value;
+  if (el.dataset.tb) {
+    C.titelBereich = { ...STD_BEREICH, ...C.titelBereich, [el.dataset.tb]: el.dataset.tb === 'w' || el.dataset.tb === 't' ? Math.max(0.3, wert) : wert };
+    lbUebernehmen(); speichere(); return;
+  }
   if (el.dataset.g) {
     C[el.dataset.g] = wert;
     if (/^schild(Neu|Einst)(Groesse|Dreh)$/.test(el.dataset.g)) { const sd = SCHILDER.find(x => el.dataset.g.startsWith(x.slot)); if (sd) schildGrafik(sd); }
@@ -1679,6 +1710,10 @@ async function anwenden(slot) {
 }
 function oeffneEinst() { if (!istAdmin()) return; baueEinst(); $('#einst').classList.remove('hide'); }
 function schliesseEinst() { $('#einst').classList.add('hide'); }
+$('#einst').addEventListener('click', e => {
+  if (e.target.id === 'lbZiehen') lbStarten();
+  if (e.target.id === 'lbStandard') { C.titelBereich = { ...STD_BEREICH }; lbUebernehmen(); speichere(); baueEinst(); sage('Laufbereich zurückgesetzt.'); }
+});
 $('#einstBtn').addEventListener('click', oeffneEinst);
 $('#zahnrad').addEventListener('click', oeffneEinst);
 $('#einstZu').addEventListener('click', schliesseEinst);
@@ -4971,6 +5006,7 @@ $('#paketLaden').addEventListener('change', async e => {
   await dbOpen();
   await pruefeAnmeldung();
   await ladeServerConfig();
+  bereich = { ...STD_BEREICH, ...C.titelBereich };   // Laufbereich aus den geladenen Einstellungen
   if (serverDa && spielerAdmin) setTimeout(() => ghPruefen(true), 3000);
   // Spielfigur (große GLB) erst nach dem Start im Hintergrund vorbereiten
   setTimeout(() => spielfigurImHintergrund(), 1500);
