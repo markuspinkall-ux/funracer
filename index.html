@@ -3724,9 +3724,9 @@ function tfFahre(k, e, dt, W, s) {
   if (k.y < -40) { tfZurueck(k); return; }
   // Turbo-Felder & Item-Kisten
   for (const t of W.turbos) {
-    if (Math.abs(k.y - t.gy) > 1.5) continue;
+    if (Math.abs(k.y - t.gy) > 2.5) continue;
     const [lx, lz] = tfLokal(t.o, k.x, k.z, t.gx, t.gz);
-    if (Math.abs(lx) <= 1.9 && Math.abs(lz) <= 3.1) { if (k.boost < 0.4 && k.spieler) sound('turbo'); k.boost = Math.max(k.boost, 1.2); }
+    if (Math.abs(lx) <= 2.6 && Math.abs(lz) <= 3.6) { if (k.boost < 0.4 && k.spieler) sound('turbo'); k.boost = Math.max(k.boost, 1.2); }
   }
   for (const ki of W.kisten) {
     if (ki.weg > 0 || (k.x - ki.x) ** 2 + (k.z - ki.z) ** 2 > 3.6 || Math.abs(k.y + 0.6 - ki.y) > 2) continue;
@@ -4470,11 +4470,25 @@ function sbBaue(o, strecke) {
     }
     case 'see': {
       const r = o.radius || 20;
-      const wasser = new THREE.Mesh(new THREE.CircleGeometry(r, 64), new THREE.MeshStandardMaterial({ color: 0x2f86d8, transparent: true, opacity: 0.7, roughness: 0.08, metalness: 0.3, side: THREE.DoubleSide, depthWrite: false }));
-      wasser.rotation.x = -Math.PI / 2; wasser.receiveShadow = true; wasser.userData.wasser = true; g.add(wasser);
+      const wasser = new THREE.Mesh(new THREE.CircleGeometry(r, 64), new THREE.MeshStandardMaterial({ color: 0x1ea0ff, emissive: 0x0b4f8a, emissiveIntensity: 0.55, transparent: true, opacity: 0.82, roughness: 0.05, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false }));
+      wasser.rotation.x = -Math.PI / 2; wasser.receiveShadow = true; wasser.userData.wasser = true; wasser.renderOrder = 2; g.add(wasser);
+      // heller Uferrand, damit man den See auch von weitem erkennt
+      const ufer = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.5, r - 1.2), r + 0.6, 64), new THREE.MeshBasicMaterial({ color: 0xbfe9ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+      ufer.rotation.x = -Math.PI / 2; ufer.position.y = 0.03; ufer.renderOrder = 3; g.add(ufer);
       break;
     }
-    case 'turbo': flach(3.5, 6, new THREE.MeshStandardMaterial({ map: S.pfeil, emissive: 0x553300 }), 0, 0.07, 0); break;
+    case 'turbo': {
+      const geo = new THREE.PlaneGeometry(5, 7, 5, 7); geo.rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position, ox = o.x || 0, oz = o.z || 0, h0 = sbHoehe(strecke, ox, oz);
+      for (let i = 0; i < pos.count; i++) {
+        const [wx, wz] = tfWeltRichtung(o, pos.getX(i), pos.getZ(i));
+        pos.setY(i, sbFahrbahnHoehe(strecke, ox + wx, oz + wz) - h0 + 0.11);   // knapp über dem Asphalt bzw. Randstein
+      }
+      geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: S.pfeil, emissive: 0xff8800, emissiveIntensity: 0.35, polygonOffset: true, polygonOffsetFactor: -2 }));
+      m.receiveShadow = true; m.renderOrder = 1; g.add(m);
+      break;
+    }
     case 'itemreihe': case 'itemkiste': {
       for (const q of o.typ === 'itemkiste' ? [0] : [-0.36, -0.12, 0.12, 0.36]) { const h = new THREE.Group(); h.position.set(q * SB_BREITE, 1.2, 0); g.add(h); sbKisteModell(h); }
       break;
@@ -4557,7 +4571,10 @@ function sbUmgebung(sc, s, editor) {
   Object.assign(l.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 10, far: 400 });
   u.add(l, l.target);
   const bm = new THREE.MeshStandardMaterial({ color: s.bodenFarbe || '#4caa3c', roughness: 1 });
-  const b = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), bm);
+  const rahmen = new THREE.Shape([[-600, -600], [600, -600], [600, 600], [-600, 600]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const gh = GL_GROESSE / 2 - 1;   // Loch für das Gelände: Mulden (See, Täler) dürfen tiefer liegen als der Grund
+  rahmen.holes.push(new THREE.Path([[-gh, -gh], [-gh, gh], [gh, gh], [gh, -gh]].map(([x, y]) => new THREE.Vector2(x, y))));
+  const b = new THREE.Mesh(new THREE.ShapeGeometry(rahmen), bm);
   b.rotation.x = -Math.PI / 2; b.position.y = -0.05; b.receiveShadow = true; b.name = 'grund'; u.add(b);
   const gm = bm.clone();
   u.add(sbGelaendeMesh(s, gm));
@@ -4698,6 +4715,24 @@ function sbStrassenMitten() {
   }
   return L;
 }
+// Höhe der Fahrbahn-Oberfläche (gezogene Straßen liegen quer waagrecht, nicht wie das Gelände)
+function sbFahrbahnHoehe(strecke, x, z) {
+  let best = null;
+  for (const o of strecke.objekte) {
+    if (o.typ !== 'pfad') continue;
+    const g = SB.obj.get(o.id), m = g && g.children[0] && g.children[0].userData.mitte;
+    if (!m || m.length < 2) continue;
+    const gx = o.x || 0, gz = o.z || 0, hw = (o.breite || SB_BREITE) / 2 + 1.4;
+    for (let i = 0; i < m.length - 1; i++) {
+      const ax = m[i][0] + gx, az = m[i][2] + gz, dx = m[i + 1][0] + gx - ax, dz = m[i + 1][2] + gz - az, l2 = dx * dx + dz * dz;
+      if (l2 < 1e-6) continue;
+      const t = klemm(((x - ax) * dx + (z - az) * dz) / l2, 0, 1), d = Math.hypot(x - ax - dx * t, z - az - dz * t);
+      if (d <= hw && (!best || d < best.d)) best = { d, y: m[i][1] + (m[i + 1][1] - m[i][1]) * t + 0.17 };
+    }
+  }
+  const boden = sbHoehe(strecke, x, z);
+  return best ? Math.max(best.y, boden) : boden + 0.15;
+}
 // Start/Ziel quer auf die nächste Straße setzen, in Fahrtrichtung (Zeichenrichtung) ausgerichtet
 function sbAndocken(o, immer) {
   let best = null;
@@ -4708,9 +4743,15 @@ function sbAndocken(o, immer) {
     if (!best || d < best.d) best = { d, px, pz, tx: dx / Math.sqrt(l2), tz: dz / Math.sqrt(l2), b };
   }
   if (!best || (!immer && best.d > best.b / 2 + 20)) return false;
-  const alt = deg(o.dreh || 0), umgedreht = o.gedreht ? -1 : 1;
+  const umgedreht = o.gedreht ? -1 : 1;
   let r = THREE.MathUtils.radToDeg(Math.atan2(best.tx * umgedreht, best.tz * umgedreht));
-  o.x = Math.round(best.px * 10) / 10; o.z = Math.round(best.pz * 10) / 10; o.dreh = Math.round(r * 10) / 10; o.breite = best.b;
+  let nx = best.px, nz = best.pz;
+  if (o.typ === 'start') o.breite = best.b;
+  else {   // Turbo-Feld: seitliche Lage behalten, aber auf der Fahrbahn
+    const ox = o.x - best.px, oz = o.z - best.pz, d = Math.hypot(ox, oz), maxD = Math.max(0, best.b / 2 - 3);
+    const f = d > maxD ? maxD / d : 1; nx += ox * f; nz += oz * f;
+  }
+  o.x = Math.round(nx * 10) / 10; o.z = Math.round(nz * 10) / 10; o.dreh = Math.round(r * 10) / 10;
   sbNeuBauen(o); sbSpeichern(); sbPanel('objekt');
   return true;
 }
@@ -4723,8 +4764,14 @@ function sbStartSetzen(p) {
   if (sbAndocken(o)) sage('Start/Ziel an die Straße angedockt. Falsche Richtung? → „Fahrtrichtung umdrehen“.', 4);
   else { sbNeuBauen(o); sbSpeichern(); sage('Keine Straße in der Nähe – Start/Ziel frei gesetzt. Mit Q / E drehen.', 4); }
 }
+function sbTurboSetzen(p) {
+  const o = { id: sbId('o'), typ: 'turbo', x: p.x, y: 0, z: p.z, dreh: 0 };
+  SB.strecke.objekte.push(o); sbHinzu(o);
+  if (!sbAndocken(o)) { sbNeuBauen(o); sbSpeichern(); sage('Keine Straße in der Nähe – Turbo-Feld frei gesetzt.', 3); }
+  sbAuswahl(o); sbWerkzeug('turbo');
+}
 function sbPlatziere(typ, extra = {}) {
-  if (typ === 'start') { sbWerkzeug('start'); sbPanel('objekt'); return; }
+  if (typ === 'start' || typ === 'turbo') { sbWerkzeug(typ); sbPanel('objekt'); return; }
   if (typ === 'wand' || typ === 'pfad' || typ === 'huegel') { sbWerkzeug(typ); sbPanel('objekt'); return; }
   if (typ === 'see') {
     const p = sbBildMitte();
@@ -4777,7 +4824,7 @@ function sbSeeAusheben(o) {
 function sbGelaendeNeu(alles) {
   const m = SB.scene.getObjectByName('gelaende');
   if (m) sbGelaendeAktualisieren(m, SB.strecke);
-  if (alles !== false) for (const o of SB.strecke.objekte) { if (o.typ === 'pfad') sbNeuBauen(o); else { const g = SB.obj.get(o.id); if (g) sbSetzeLage(g, o); } }
+  if (alles !== false) for (const o of SB.strecke.objekte) { if (o.typ === 'pfad' || o.typ === 'turbo') sbNeuBauen(o); else { const g = SB.obj.get(o.id); if (g) sbSetzeLage(g, o); } }
   sbMarkieren();
 }
 // Pinsel: Gelände anheben, absenken, glätten oder einebnen
@@ -4846,7 +4893,8 @@ function sbSkalieren(f) {
 function sbDrehen(grad) {
   const o = SB.auswahl;
   if (!o || o.typ === 'wand') return;
-  if (o.typ === 'start' && Math.abs(grad) === 180) o.gedreht = !o.gedreht;
+  if ((o.typ === 'start' || o.typ === 'turbo') && Math.abs(grad) === 180) o.gedreht = !o.gedreht;
+  if (o.typ === 'turbo') { o.dreh = ((o.dreh || 0) + grad) % 360; sbNeuBauen(o); sbPanel('objekt'); sbSpeichern(); return; }
   o.dreh = ((o.dreh || 0) + grad) % 360;
   sbSetzeLage(SB.obj.get(o.id), o); sbMarkieren(); sbPanel('objekt'); sbSpeichern();
 }
@@ -4866,6 +4914,7 @@ function sbWerkzeug(w) {
   $('#sbHinweis').textContent = w === 'wand' ? 'Wand ziehen: Startpunkt anklicken, dann Endpunkt – weitere Klicks setzen die Wand fort. Esc oder Rechtsklick beendet.'
     : w === 'huegel' ? 'Gelände formen: mit gedrückter linker Maustaste malen. Art, Größe und Stärke des Pinsels rechts einstellen. Esc oder Rechtsklick beendet.'
     : w === 'start' ? 'Start / Ziel: auf die Straße klicken – das Tor dockt dort quer zur Fahrbahn an, in Zeichenrichtung der Straße. Esc oder Rechtsklick bricht ab.'
+    : w === 'turbo' ? 'Turbo-Feld: auf die Straße klicken – es legt sich auf die Fahrbahn und zeigt in Fahrtrichtung. Weitere Klicks setzen weitere Felder. Esc oder Rechtsklick beendet.'
     : w === 'pfad' ? 'Straße ziehen: klicken oder mit gedrückter Maustaste ziehen – die Straße folgt der Maus und macht Kurven von selbst. In der Nähe des grünen Startpunkts dockt sie an und schließt die Runde. Esc oder Rechtsklick beendet.' : SB_HILFE;
 }
 
@@ -4885,7 +4934,7 @@ canvas.addEventListener('pointerdown', e => {
   if (zustand !== 'baukasten') return;
   canvas.setPointerCapture(e.pointerId);
   if (e.button === 2 || e.button === 1) {
-    if (['wand', 'pfad', 'huegel', 'start'].includes(SB.werkzeug) && e.button === 2 && !e.shiftKey) { sbWerkzeug(''); sbPanel('objekt'); return; }
+    if (['wand', 'pfad', 'huegel', 'start', 'turbo'].includes(SB.werkzeug) && e.button === 2 && !e.shiftKey) { sbWerkzeug(''); sbPanel('objekt'); return; }
     sbMaus = { art: e.button === 1 || e.shiftKey ? 'schieben' : 'drehen', x: e.clientX, y: e.clientY };
     return;
   }
@@ -4897,6 +4946,7 @@ canvas.addEventListener('pointerdown', e => {
   }
   const p = sbBodenPunkt(e);
   if (SB.werkzeug === 'start') { if (p) sbStartSetzen(p); return; }
+  if (SB.werkzeug === 'turbo') { if (p) sbTurboSetzen(p); return; }
   if (SB.werkzeug === 'pfad') {
     if (!p) return;
     sbPfadPunkt(p, true);
@@ -5014,7 +5064,7 @@ canvas.addEventListener('pointermove', e => {
 });
 canvas.addEventListener('pointerup', () => {
   if (zustand !== 'baukasten' || !sbMaus) return;
-  if (sbMaus.art === 'ziehen' && sbMaus.bewegt && SB.auswahl && SB.auswahl.typ === 'start') sbAndocken(SB.auswahl);
+  if (sbMaus.art === 'ziehen' && sbMaus.bewegt && SB.auswahl && (SB.auswahl.typ === 'start' || SB.auswahl.typ === 'turbo')) { if (!sbAndocken(SB.auswahl)) sbNeuBauen(SB.auswahl); }
   if ((sbMaus.art === 'ziehen' || sbMaus.art === 'griff') && sbMaus.bewegt) { sbSpeichern(); sbPanel('objekt'); }
   if (sbMaus.art === 'pfadziehen') sbSpeichern();
   if (sbMaus.art === 'pinsel') { sbGelaendeNeu(); sbSpeichern(); }
@@ -5076,6 +5126,7 @@ function sbPanel(tab) {
     if (o.typ === 'wand') h += `<div class="sbZeile">${sbFeld('Ende X', sbZahl('x2', o.x2, 0.5))}${sbFeld('Ende Z', sbZahl('z2', o.z2, 0.5))}</div>${sbFeld('Höhe (m)', sbZahl('hoehe', o.hoehe || s.wandHoehe || 4, 0.5))}`;
     else h += `<div class="sbZeile">${sbFeld('Drehung (°)', sbZahl('dreh', o.dreh, 15))}${sbFeld('Höhe Y', sbZahl('y', o.y, 0.25))}</div>`;
     if (o.typ !== 'wand' && o.typ !== 'pfad' && o.typ !== 'see') h += `<div class="sbKnoepfe"><button data-akt="drehen" data-grad="15" title="Q">⟲ 15°</button><button data-akt="drehen" data-grad="-15" title="E">⟳ 15°</button><button data-akt="drehen" data-grad="90">↻ 90°</button></div>`;
+    if (o.typ === 'turbo') h += `<div class="sbKnoepfe"><button data-akt="andocken">An Straße ausrichten</button><button data-akt="drehen" data-grad="180">Richtung umdrehen</button></div><p class="sbLeer">Zum Versetzen ziehen – beim Loslassen legt es sich wieder auf die Straße und richtet sich aus.</p>`;
     if (o.typ === 'start') h += `<div class="sbKnoepfe"><button data-akt="andocken">An Straße andocken</button><button data-akt="drehen" data-grad="180">Fahrtrichtung umdrehen</button></div>${sbFeld('Breite des Tors (m)', sbZahl('breite', o.breite || SB_BREITE, 1))}<p class="sbLeer">Zum Versetzen einfach ziehen – beim Loslassen dockt das Tor wieder an der Straße an.</p>`;
     if (o.typ === 'gerade') h += sbFeld('Länge (m)', sbZahl('laenge', o.laenge || 20, 2));
     if (o.typ === 'see') h += `<div class="sbZeile">${sbFeld('Radius (m)', sbZahl('radius', o.radius || 20, 1))}${sbFeld('Wasserhöhe', sbZahl('wasser', o.wasser || 0, 0.25))}</div><div class="sbKnoepfe"><button data-akt="seeaus">Mulde neu ausheben</button></div>`;
@@ -5216,7 +5267,7 @@ $('#sbUi').addEventListener('click', e => {
     b.dataset.sicher = ''; b.textContent = 'Strecke zurücksetzen'; sbZuruecksetzen();
   }
   else if (b.dataset.akt === 'drehen' && SB.auswahl) sbDrehen(+b.dataset.grad);
-  else if (b.dataset.akt === 'andocken' && SB.auswahl) { if (!sbAndocken(SB.auswahl, true)) sage('Keine Straße in der Nähe – schieb Start/Ziel erst auf die Straße.', 3); }
+  else if (b.dataset.akt === 'andocken' && SB.auswahl) { if (!sbAndocken(SB.auswahl, true)) sage('Keine Straße in der Nähe – schieb es erst auf die Straße.', 3); }
   else if (b.id === 'sbNeu') { const s = sbNeueStrecke(); sbLade(s); sbPanel('strecke'); }
   else if (b.id === 'sbLoeschen') {
     if (sbStrecken().length < 2) { sage('Mindestens eine Strecke muss bleiben.'); return; }
