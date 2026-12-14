@@ -320,7 +320,7 @@ body{background:#000}
 #spEinst td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 #spEinst td:first-child{white-space:nowrap;color:#ffd27a;font-weight:700;width:1%}
 #spEinst h4{margin:16px 0 4px;color:var(--dim);font-size:13px;text-transform:uppercase;letter-spacing:.08em}
-#padBild{width:100%;max-width:560px;display:block;margin:6px auto}
+#padBild{width:100%;max-width:560px;max-height:320px;object-fit:contain;display:block;margin:6px auto}
 </style>
 <div id="spEinst" class="ov hide">
   <div class="box">
@@ -1728,7 +1728,8 @@ const SLOTS = [
   ['lobbymusik', 'Musik in der Lobby (leer = Startmusik läuft weiter)', 'audio/*'],
   ['rennmusik', 'Musik bei Rennen und Testfahrt (leer = eingebaute Melodie)', 'audio/*'],
   ['ton:knopf', 'Knopf-Sound (Menü-Objekte und Knöpfe in der Lobby; leer = eingebauter Klick)', 'audio/*'],
-  ['ton:motor', 'Motor-Röhren bei „Neues Spiel“ und „Einstellungen“ (leer = eingebauter Motor)', 'audio/*']
+  ['ton:motor', 'Motor-Röhren bei „Neues Spiel“ und „Einstellungen“ (leer = eingebauter Motor)', 'audio/*'],
+  ['controllerBild', 'Controller-Bild in der Steuerungs-Übersicht (PNG; leer = eingebaute Zeichnung)', 'image/*']
 ];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 async function slotZeile(key, label, accept) {
@@ -1896,6 +1897,7 @@ async function anwenden(slot) {
   }
   else if (slot === 'musik' || slot.startsWith('musik:')) { if (zustand === 'titel' && !lobbyOffen()) { musikQuelle = ''; musikFuerZustand(); } }
   else if (slot.startsWith('ton:')) tonPuffer.delete(slot);
+  else if (slot === 'controllerBild') await ladeControllerBild();
   else if (slot === 'lobbymusik') { if (lobbyOffen()) { musikQuelle = ''; musikFuerZustand(); } }
   else if (slot === 'rennmusik') { if (zustand === 'testfahrt' || zustand === 'rennen') { musikQuelle = ''; musikFuerZustand(); } }
   else if (slot.startsWith('raum:') && raum && slot === 'raum:' + raum.id) {
@@ -1920,7 +1922,7 @@ function spEinstAnzeigen() {
   $('#spMusik').value = meineMusik; $('#spMusikWert').textContent = Math.round(meineMusik * 100) + ' %';
   $('#spAdmin').classList.toggle('hide', !istAdmin());
 }
-function oeffneSpEinst() { spEinstAnzeigen(); steuerungZeigen(stTab); $('#spEinst').classList.remove('hide'); }
+async function oeffneSpEinst() { spEinstAnzeigen(); if (!controllerBildUrl) await ladeControllerBild(); steuerungZeigen(stTab); $('#spEinst').classList.remove('hide'); }
 function schliesseSpEinst() { $('#spEinst').classList.add('hide'); }
 // Controller-Bild mit beschrifteten Tasten
 const PAD_SVG = `<svg id="padBild" viewBox="0 0 560 300" xmlns="http://www.w3.org/2000/svg" font-family="Rubik,system-ui,sans-serif">
@@ -1950,12 +1952,17 @@ const STEUERUNG = {
   touch: [['Startbildschirm', [['Menü-Objekt antippen', 'auswählen'], ['Auf den Boden tippen', 'Figur läuft dorthin']]],
           ['Lobby', [['Pfeile antippen', 'Fahrer wechseln']]]]
 };
-let stTab = 'pad';
+let stTab = 'pad', controllerBildUrl = '';
+async function ladeControllerBild() {
+  const blob = await datei('controllerBild', ['assets/controller.png', 'assets/controller.webp', 'assets/controller.jpg']);
+  if (controllerBildUrl) URL.revokeObjectURL(controllerBildUrl);
+  controllerBildUrl = blob ? URL.createObjectURL(blob) : '';
+}
 function steuerungZeigen(tab) {
   stTab = tab;
   document.querySelectorAll('#spEinst .tabs button').forEach(b => b.classList.toggle('an', b.dataset.st === tab));
   const pad = navigator.getGamepads && [...navigator.getGamepads()].find(x => x && x.connected);
-  $('#stInhalt').innerHTML = (tab === 'pad' ? PAD_SVG + `<p class="hinweis" style="text-align:center">${pad ? 'Controller verbunden: ' + esc(pad.id.split('(')[0].trim()) : 'Kein Controller erkannt – einstecken oder per Bluetooth verbinden und eine Taste drücken.'}</p>` : '')
+  $('#stInhalt').innerHTML = (tab === 'pad' ? (controllerBildUrl ? `<img id="padBild" src="${controllerBildUrl}" alt="Controller">` : PAD_SVG) + `<p class="hinweis" style="text-align:center">${pad ? 'Controller verbunden: ' + esc(pad.id.split('(')[0].trim()) : 'Kein Controller erkannt – einstecken oder per Bluetooth verbinden und eine Taste drücken.'}</p>` : '')
     + STEUERUNG[tab].map(([titel, zeilen]) => `<h4>${titel}</h4><table>${zeilen.map(([t, w]) => `<tr><td>${esc(t)}</td><td>${esc(w)}</td></tr>`).join('')}</table>`).join('');
 }
 $('#spZu').addEventListener('click', schliesseSpEinst);
@@ -5102,7 +5109,7 @@ $('#sbOeffnen').addEventListener('click', sbOeffnen);
 canvas.addEventListener('contextmenu', e => { if (zustand === 'baukasten') e.preventDefault(); });
 
 // ================= Spielpaket =================
-const ZIELPFAD = { podest: 'assets/podest', schildNeu: 'assets/schild-neues-spiel', schildEinst: 'assets/schild-einstellungen', lobbyHintergrund: 'assets/lobby-hintergrund', rennmusik: 'assets/rennmusik', lobbymusik: 'assets/lobbymusik', intro: 'assets/intro', logo: 'assets/logo', titelbild: 'assets/hintergrund', figur: 'assets/figur', musik: 'assets/musik' };
+const ZIELPFAD = { podest: 'assets/podest', schildNeu: 'assets/schild-neues-spiel', schildEinst: 'assets/schild-einstellungen', lobbyHintergrund: 'assets/lobby-hintergrund', rennmusik: 'assets/rennmusik', lobbymusik: 'assets/lobbymusik', controllerBild: 'assets/controller', intro: 'assets/intro', logo: 'assets/logo', titelbild: 'assets/hintergrund', figur: 'assets/figur', musik: 'assets/musik' };
 function zielPfad(key, name) {
   const teile = (name || '').split('.');
   const ext = teile.length > 1 ? teile.pop().toLowerCase().replace(/[^a-z0-9]/g, '') : 'bin';
