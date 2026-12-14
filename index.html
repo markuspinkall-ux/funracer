@@ -2241,7 +2241,11 @@ function ladeFahrerModell(i) {
   if (!fahrerCache.has(i)) fahrerCache.set(i, (async () => {
     const blob = await datei('fahrer:' + i, [`assets/fahrer/${i + 1}.glb`]);
     if (!blob) return null;
-    try { const g = await parseGLB(await blob.arrayBuffer()); return { szene: g.scene, clips: g.animations || [] }; }
+    try {
+      const g = await parseGLB(await blob.arrayBuffer());
+      try { const n = radAutoTrennen(g.scene); if (n) console.info(`Fahrer ${i + 1}: ${n} Räder automatisch erkannt`); } catch (e) { console.warn('Räder erkennen', e); }
+      return { szene: g.scene, clips: g.animations || [] };
+    }
     catch (e) { console.warn(e); sage(`Fahrer ${i + 1}: GLB konnte nicht geladen werden.`); return null; }
   })());
   return fahrerCache.get(i);
@@ -2589,6 +2593,104 @@ function profilMaterial(alt, achse, mitte, rmax, breite) {
   };
   m.customProgramCacheKey = () => 'reifenprofil';
   return m;
+}
+// Räder automatisch finden, wenn das Modell keine Rad-Namen hat: das Modell wird in seine
+// zusammenhängenden Einzelteile zerlegt; runde Teile unten an den vier Ecken gelten als Räder.
+// Sie werden aus ihrem Mesh herausgelöst und „Wheel_auto_…“ genannt – der Rest bleibt, wie er war.
+function radAutoTrennen(szene) {
+  let hatNamen = false;
+  szene.traverse(o => { if (RAD_NAME.test(o.name || '')) hatNamen = true; });
+  if (hatNamen) return 0;
+  szene.updateMatrixWorld(true);
+  const gesamt = new THREE.Box3().setFromObject(szene, true), gs = gesamt.getSize(new THREE.Vector3()), gm = gesamt.getCenter(new THREE.Vector3());
+  if (!isFinite(gs.x) || gs.x <= 0) return 0;
+  const lang = gs.z >= gs.x ? 'z' : 'x', quer = lang === 'z' ? 'x' : 'z', laenge = gs[lang];
+  const teile = [];
+  szene.traverse(m => {
+    if (!m.isMesh || m.isSkinnedMesh || !m.geometry || !m.geometry.attributes.position) return;
+    const geo = m.geometry, pos = geo.attributes.position, n = pos.count, idx = geo.index ? geo.index.array : null;
+    if (n > 500000) return;
+    const tri = Math.floor((idx ? idx.length : n) / 3), ecke = (t, j) => idx ? idx[3 * t + j] : 3 * t + j;
+    // gleiche Positionen verschweißen (Nähte der Textur), dann Teile über gemeinsame Dreiecke verbinden
+    const id = new Int32Array(n), gleich = new Map();
+    for (let i = 0; i < n; i++) { const k = Math.round(pos.getX(i) * 1e4) + ',' + Math.round(pos.getY(i) * 1e4) + ',' + Math.round(pos.getZ(i) * 1e4); const v = gleich.get(k); if (v === undefined) { gleich.set(k, i); id[i] = i; } else id[i] = v; }
+    const par = new Int32Array(n); for (let i = 0; i < n; i++) par[i] = i;
+    const wurzel = a => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+    for (let t = 0; t < tri; t++) { const a = wurzel(id[ecke(t, 0)]), b = wurzel(id[ecke(t, 1)]), c = wurzel(id[ecke(t, 2)]); par[a] = c; par[b] = c; }
+    const komp = new Map(), v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) { const r = wurzel(id[i]); let k = komp.get(r); if (!k) { k = { m, box: new THREE.Box3(), dreiecke: [] }; komp.set(r, k); } k.box.expandByPoint(v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld)); }
+    for (let t = 0; t < tri; t++) komp.get(wurzel(id[ecke(t, 0)])).dreiecke.push(t);
+    for (const k of komp.values()) if (k.dreiecke.length) teile.push(k);
+  });
+  // Kandidaten: rund von der Seite, schmaler als hoch, unten, seitlich außen
+  const raeder = {};
+  for (const t of teile) {
+    const s = t.box.getSize(new THREE.Vector3()), c = t.box.getCenter(new THREE.Vector3()), d = (s.y + s[lang]) / 2;
+    if (s.y / Math.max(s[lang], 1e-6) < 0.7 || s.y / Math.max(s[lang], 1e-6) > 1.4) continue;
+    if (s[quer] > d * 0.95 || d < laenge * 0.08 || d > laenge * 0.6) continue;
+    if (t.box.min.y > gesamt.min.y + gs.y * 0.12) continue;
+    if (Math.abs(c[quer] - gm[quer]) < gs[quer] * 0.15) continue;
+    const ecke = (c[lang] > gm[lang] ? 'V' : 'H') + (c[quer] > gm[quer] ? 'L' : 'R');
+    if (!raeder[ecke] || d > raeder[ecke].d) raeder[ecke] = { ...t, d, ecke };
+  }
+  const liste = Object.values(raeder);
+  if (liste.length < 2) return 0;
+  // Teile, die im Rad stecken (Felge, Radkappe), gehören dazu
+  const dazu = new Map(liste.map(r => [r, [r]]));
+  for (const t of teile) {
+    if (liste.some(r => r.m === t.m && r.dreiecke === t.dreiecke)) continue;
+    const r = liste.find(r => r.box.clone().expandByScalar(r.d * 0.03).containsBox(t.box));
+    if (r) dazu.get(r).push(t);
+  }
+  // pro Mesh alle Räder auf einmal herauslösen (die Dreiecksnummern gelten nur für das Original)
+  const proMesh = new Map(), zaehler = {};
+  for (const r of liste) for (const t of dazu.get(r)) {
+    if (!proMesh.has(t.m)) proMesh.set(t.m, new Map());
+    const namen = proMesh.get(t.m);
+    let name = [...namen.keys()].find(k => k.startsWith('Wheel_auto_' + r.ecke) && namen.get(k).rad === r);
+    if (!name) { zaehler[r.ecke] = (zaehler[r.ecke] || 0) + 1; name = 'Wheel_auto_' + r.ecke + (zaehler[r.ecke] > 1 ? '_' + zaehler[r.ecke] : ''); namen.set(name, { rad: r, dreiecke: [] }); }
+    namen.get(name).dreiecke.push(...t.dreiecke);
+  }
+  for (const [m, namen] of proMesh) radHerausloesen(m, [...namen].map(([name, x]) => [name, x.dreiecke]));
+  return liste.length;
+}
+// Dreiecke aus einem Mesh in eigene Meshes verschieben (gleiches Material, gleiche Lage)
+function radHerausloesen(m, auftraege) {
+  const geo = m.geometry, idx = geo.index ? geo.index.array : null;
+  const alle = Math.floor((idx ? idx.length : geo.attributes.position.count) / 3);
+  const raus = new Uint8Array(alle);
+  auftraege.forEach(([, dreiecke], i) => { for (const t of dreiecke) raus[t] = i + 1; });
+  if (auftraege.length === 1 && auftraege[0][1].length >= alle) { m.name = auftraege[0][0]; return; }
+  const gruppen = geo.groups.length ? geo.groups : [{ start: 0, count: alle * 3, materialIndex: 0 }];
+  // neue Geometrie nur mit den Punkten, die sie wirklich braucht (sonst stimmen Hülle und Mitte nicht)
+  const kopie = (attr, alt) => {
+    const n = alt.length, arr = new (attr.normalized ? Float32Array : attr.array.constructor)(n * attr.itemSize);
+    const get = ['getX', 'getY', 'getZ', 'getW'];
+    for (let i = 0; i < n; i++) for (let k = 0; k < attr.itemSize; k++) arr[i * attr.itemSize + k] = attr[get[k]](alt[i]);
+    return new THREE.BufferAttribute(arr, attr.itemSize, false);
+  };
+  const baue = wahl => {
+    const g = new THREE.BufferGeometry(), ix = [], grp = [], neu = new Map(), alt = [];
+    const nr = v => { let n = neu.get(v); if (n === undefined) { n = alt.length; neu.set(v, n); alt.push(v); } return n; };
+    for (const gr of gruppen) {
+      const start = ix.length;
+      for (let t = gr.start / 3; t < (gr.start + gr.count) / 3 && t < alle; t++) if (raus[t] === wahl) for (let j = 0; j < 3; j++) ix.push(nr(idx ? idx[3 * t + j] : 3 * t + j));
+      if (ix.length > start) grp.push([start, ix.length - start, gr.materialIndex]);
+    }
+    for (const a in geo.attributes) g.setAttribute(a, kopie(geo.attributes[a], alt));
+    for (const a in geo.morphAttributes) g.morphAttributes[a] = geo.morphAttributes[a].map(x => kopie(x, alt));
+    g.morphTargetsRelative = geo.morphTargetsRelative;
+    g.setIndex(ix);
+    if (geo.groups.length) for (const [a, b, c] of grp) g.addGroup(a, b, c);
+    return g;
+  };
+  auftraege.forEach(([name], i) => {
+    const rad = new THREE.Mesh(baue(i + 1), m.material);
+    rad.name = name; rad.position.copy(m.position); rad.quaternion.copy(m.quaternion); rad.scale.copy(m.scale);
+    rad.castShadow = m.castShadow; rad.receiveShadow = m.receiveShadow;
+    m.parent.add(rad);
+  });
+  m.geometry = baue(0);
 }
 function glbRaeder(halter, profil) {
   halter.updateMatrixWorld(true);
