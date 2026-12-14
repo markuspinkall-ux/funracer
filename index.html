@@ -269,6 +269,8 @@ body{background:#000}
 #tfHud .tfTurbo i{display:block;height:100%;width:0}
 #tfHud .tfHilfe{position:fixed;left:10px;right:10px;bottom:10px;text-align:center;font-size:12.5px;color:#e8e2da}
 #tfLos{background:var(--acc);border-color:#ff8a80}
+#syncHinweis{position:fixed;left:14px;bottom:14px;z-index:50;padding:7px 12px;border-radius:10px;background:#000b;color:#cfe9c8;font:13px Rubik,system-ui,sans-serif;pointer-events:none;transition:opacity .4s}
+#syncHinweis.fehler{color:#ffb3a8}
 #tfHud .item img{width:64px;height:64px;object-fit:contain}
 #tfHud .item img:not([src]){visibility:hidden}
 #tfWasser{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 30%,#3aa0ff22,#0a3a7a66)}
@@ -321,7 +323,7 @@ body{background:#000}
       </div>
       <div id="patchBereich" class="hide">
         <h3>Server aktualisieren (Patch)</h3>
-        <p class="hinweis">Spielt nur geänderte Dateien auf deinem Server ein – Konten und Daten (Ordner data/) bleiben unangetastet. „Aktuellen Stand veröffentlichen“ nimmt deine Einstellungen und Dateien aus diesem Browser. „Spielpaket einspielen“ nimmt eine ZIP, z. B. die neueste Version aus der Vorschau.</p>
+        <p class="hinweis">Deine Änderungen gehen automatisch kurz nach dem Speichern an alle Besucher (sie sehen sie beim nächsten Laden). Konten und Daten (Ordner data/) bleiben unangetastet. „Aktuellen Stand veröffentlichen“ schickt zusätzlich die Spieldatei aus diesem Browser mit. „Spielpaket einspielen“ nimmt eine ZIP, z. B. die neueste Version aus der Vorschau.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button id="patchJetzt">Aktuellen Stand veröffentlichen</button><label class="btn">Spielpaket (ZIP) einspielen<input id="patchZip" type="file" accept=".zip,application/zip" style="display:none"></label></div>
         <p class="hinweis" id="patchStatus"></p>
         <h3>Update von GitHub</h3>
@@ -390,7 +392,7 @@ function dbSet(k, v) {
       const tx = idb.transaction('dateien', 'readwrite');
       const st = tx.objectStore('dateien');
       v == null ? st.delete(k) : st.put(v, k);
-      tx.oncomplete = () => res(true);
+      tx.oncomplete = () => { res(true); try { planeSync(); } catch (e) {} };
       tx.onerror = () => res(false);
     } catch (e) { res(false); }
   });
@@ -431,7 +433,7 @@ async function ladeServerConfig() {
     C = { ...structuredClone(STANDARD), ...cfg };
   } catch (e) {}
 }
-function speichere() { try { localStorage.setItem('adventure-config', JSON.stringify(C)); } catch (e) {} }
+function speichere() { try { localStorage.setItem('adventure-config', JSON.stringify(C)); } catch (e) {} try { planeSync(); } catch (e) {} }
 ladeConfig();
 
 // ================= 3D-Bühne =================
@@ -4890,6 +4892,46 @@ async function sammleDateien() {
   liste.push({ pfad: 'config.json', daten: new Blob([JSON.stringify({ ...C, dateien }, null, 2)], { type: 'application/json' }) });
   return liste;
 }
+// ---------- Änderungen des Admins sofort für alle Besucher übernehmen ----------
+// Auf dem Server speichert jede Änderung des Admins (Einstellungen, Grafiken, Strecken, Items …) kurz danach
+// automatisch config.json und die geänderten Dateien auf dem Server. Besucher sehen den Stand beim nächsten Laden.
+let syncTimer = null, syncLaeuft = false, syncNochmal = false;
+function planeSync() {
+  if (typeof serverDa === 'undefined' || !serverDa || !spielerAdmin) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(syncJetzt, 1500);
+  syncHinweis('Wird für Besucher übernommen …');
+}
+function syncHinweis(text, fehler) {
+  let el = $('#syncHinweis');
+  if (!el) { el = document.createElement('div'); el.id = 'syncHinweis'; document.body.appendChild(el); }
+  el.textContent = text; el.className = fehler ? 'fehler' : '';
+  el.style.opacity = 1;
+  clearTimeout(el._t); if (!text.endsWith('…')) el._t = setTimeout(() => { el.style.opacity = 0; }, fehler ? 8000 : 2500);
+}
+async function syncJetzt() {
+  if (syncLaeuft) { syncNochmal = true; return; }
+  syncLaeuft = true;
+  try {
+    const liste = (await sammleDateien()).filter(d => d.pfad === 'config.json' || d.pfad.startsWith('assets/'));
+    const vorhanden = (await api('dateien')).dateien || {};
+    for (const d of liste) if (d.pfad !== 'config.json') d.h = await sha1(d.daten);
+    // Versionsanhang an die Dateipfade, damit Besucher-Browser keine alten Bilder aus dem Zwischenspeicher zeigen
+    const cfgDatei = liste.find(d => d.pfad === 'config.json'), cfg = JSON.parse(await cfgDatei.daten.text());
+    for (const [k, p] of Object.entries(cfg.dateien || {})) { const d = liste.find(x => x.pfad === p); if (d) cfg.dateien[k] = p + '?v=' + d.h.slice(0, 10); }
+    cfgDatei.daten = new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' });
+    let n = 0;
+    for (const d of liste) {
+      if (vorhanden[d.pfad] === (d.h || await sha1(d.daten))) continue;
+      const r = await fetch(API + 'datei?pfad=' + encodeURIComponent(d.pfad), { method: 'PUT', headers: { Authorization: 'Bearer ' + token }, body: d.daten });
+      if (!r.ok) { let j = null; try { j = await r.json(); } catch (e) {} throw new Error(d.pfad + ': ' + ((j && j.fehler) || r.status)); }
+      n++;
+    }
+    syncHinweis(n ? '✓ Für Besucher übernommen' : '✓ Besucher sehen schon diesen Stand');
+  } catch (e) { syncHinweis('Für Besucher übernehmen hat nicht geklappt: ' + e.message, true); }
+  syncLaeuft = false;
+  if (syncNochmal) { syncNochmal = false; planeSync(); }
+}
 async function baueSpielpaket() {
   if (!window.JSZip) throw new Error('ZIP-Bibliothek nicht geladen');
   const zip = new JSZip();
@@ -4929,9 +4971,35 @@ $('#ghUpdate').addEventListener('click', async () => {
 });
 
 // ================= Patch-System: nur geänderte Dateien auf den Server =================
+// Prüfsumme wie auf dem Server (SHA-1). Über http:// (ohne s) sperrt der Browser crypto.subtle –
+// dann rechnet das Spiel selbst.
 async function sha1(blob) {
-  const h = await crypto.subtle.digest('SHA-1', await blob.arrayBuffer());
-  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+  const daten = new Uint8Array(await blob.arrayBuffer());
+  if (window.crypto && crypto.subtle) {
+    try { const h = await crypto.subtle.digest('SHA-1', daten); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join(''); } catch (e) {}
+  }
+  return sha1Selbst(daten);
+}
+function sha1Selbst(d) {
+  const n = d.length, bloecke = ((n + 8) >> 6) + 1, w = new Uint32Array(bloecke * 16);
+  for (let i = 0; i < n; i++) w[i >> 2] |= d[i] << (24 - (i & 3) * 8);
+  w[n >> 2] |= 0x80 << (24 - (n & 3) * 8);
+  w[bloecke * 16 - 1] = (n * 8) >>> 0; w[bloecke * 16 - 2] = Math.floor(n / 0x20000000);
+  let h0 = 0x67452301, h1 = 0xefcdab89, h2 = 0x98badcfe, h3 = 0x10325476, h4 = 0xc3d2e1f0;
+  const x = new Uint32Array(80);
+  for (let b = 0; b < bloecke; b++) {
+    for (let t = 0; t < 16; t++) x[t] = w[b * 16 + t];
+    for (let t = 16; t < 80; t++) { const v = x[t - 3] ^ x[t - 8] ^ x[t - 14] ^ x[t - 16]; x[t] = (v << 1) | (v >>> 31); }
+    let a = h0, bb = h1, c = h2, dd = h3, e = h4;
+    for (let t = 0; t < 80; t++) {
+      const f = t < 20 ? (bb & c) | (~bb & dd) : t < 40 ? bb ^ c ^ dd : t < 60 ? (bb & c) | (bb & dd) | (c & dd) : bb ^ c ^ dd;
+      const k = t < 20 ? 0x5a827999 : t < 40 ? 0x6ed9eba1 : t < 60 ? 0x8f1bbcdc : 0xca62c1d6;
+      const tmp = (((a << 5) | (a >>> 27)) + f + e + k + x[t]) >>> 0;
+      e = dd; dd = c; c = (bb << 30) | (bb >>> 2); bb = a; a = tmp;
+    }
+    h0 = (h0 + a) >>> 0; h1 = (h1 + bb) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + dd) >>> 0; h4 = (h4 + e) >>> 0;
+  }
+  return [h0, h1, h2, h3, h4].map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
 }
 function patchStatus(t) { $('#patchStatus').textContent = t; }
 async function patchEinspielen(liste) {
