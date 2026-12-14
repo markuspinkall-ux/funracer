@@ -284,7 +284,7 @@ body{background:#000}
   <div class="tempo" id="tfTempo">0 km/h</div>
   <img id="tfPlatz" class="hide" alt="Platz">
   <canvas id="tfKarte" width="220" height="220"></canvas>
-  <div class="tfHilfe">Gas: ↑ / W / Ⓐ / RT · Bremse: ↓ / S / Ⓑ / LT · Lenken: ← → / Stick · Hüpfen &amp; Driften: Leertaste / RB (beim Landen lenken) · Item (aus der Kiste): E / LB · R: zurück auf die Strecke · Esc / Start: zurück zum Editor</div>
+  <div class="tfHilfe">Gas: ↑ / W / Ⓐ / RT · Bremse: ↓ / S / Ⓑ / LT · Lenken: ← → / Stick · Hüpfen &amp; Driften: Leertaste / RB (beim Landen lenken; im Drift gegenlenken = weiter, zur Kurve = enger) · Item (aus der Kiste): E / LB · R: zurück auf die Strecke · Esc / Start: zurück zum Editor</div>
 </div>
 <div id="spieler" class="hide"><span>👤 <b id="spName"></b></span><button id="abmelden">Abmelden</button></div>
 
@@ -1962,11 +1962,11 @@ const PAD_SVG = `<svg id="padBild" viewBox="0 0 560 300" xmlns="http://www.w3.or
 const STEUERUNG = {
   pad: [['Startbildschirm', [['Linker Stick / Steuerkreuz', '„Neues Spiel“ oder „Einstellungen“ auswählen'], ['A', 'Bestätigen'], ['Rechter Stick', 'Figur herumlaufen lassen (nur Spaß)'], ['X / Y', 'Schlag / Kick (nur Spaß)'], ['Menü', 'Einstellungen öffnen']]],
         ['Lobby', [['Steuerkreuz ← →', 'Fahrer wechseln'], ['B / View', 'Lobby schließen']]],
-        ['Fahren', [['RT oder A', 'Gas'], ['LT oder B', 'Bremse / rückwärts'], ['Linker Stick', 'Lenken'], ['RB', 'Hüpfen – beim Landen lenken = Driften, loslassen = Mini-Turbo'], ['LB oder X', 'Item benutzen'], ['Menü', 'Pause / zurück']]],
+        ['Fahren', [['RT oder A', 'Gas'], ['LT oder B', 'Bremse / rückwärts'], ['Linker Stick', 'Lenken'], ['RB', 'Hüpfen – beim Landen lenken = Driften, loslassen = Mini-Turbo'], ['Stick im Drift', 'Zur Kurve = enger, gegenlenken = weiter (Spur korrigieren)'], ['LB oder X', 'Item benutzen'], ['Menü', 'Pause / zurück']]],
         ['Fenster', [['B / View', 'Einstellungen schließen']]]],
   tasten: [['Startbildschirm', [['← → / ↑ ↓', 'Auswählen'], ['Enter / Leertaste', 'Bestätigen'], ['W A S D / Mausklick auf den Boden', 'Figur bewegen (nur Spaß)'], ['Rechte / mittlere Maustaste', 'Schlag / Kick (nur Spaß)'], ['M', 'Ton an / aus']]],
            ['Lobby', [['← →', 'Fahrer wechseln'], ['Esc', 'Lobby schließen']]],
-           ['Fahren', [['↑ / W', 'Gas'], ['↓ / S', 'Bremse / rückwärts'], ['← → / A D', 'Lenken'], ['Leertaste / Shift', 'Hüpfen & Driften'], ['E / Strg', 'Item benutzen'], ['Esc / P', 'Pause / zurück']]]]
+           ['Fahren', [['↑ / W', 'Gas'], ['↓ / S', 'Bremse / rückwärts'], ['← → / A D', 'Lenken'], ['Leertaste / Shift', 'Hüpfen & Driften'], ['← → im Drift', 'Zur Kurve = enger, gegenlenken = weiter'], ['E / Strg', 'Item benutzen'], ['Esc / P', 'Pause / zurück']]]]
 };
 let stTab = 'pad', controllerBildUrl = '';
 async function ladeControllerBild() {
@@ -3146,7 +3146,7 @@ function rennEingabe() {
   const b = i => !!(p && p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.4));
   const wert = i => (p && p.buttons[i] ? p.buttons[i].value : 0);
   const jetzt = p ? p.buttons.map((_, i) => b(i)) : [];
-  const neu = i => jetzt[i] && !rPadAlt[i];
+  const alt = rPadAlt, neu = i => jetzt[i] && !alt[i];   // alten Zustand festhalten, sonst ist nie etwas „neu“
   rPadAlt = jetzt;
   let lenk = p ? (Math.abs(p.axes[0]) > 0.15 ? p.axes[0] : 0) : 0;
   if (tasten.has('ArrowLeft') || tasten.has('KeyA')) lenk = -1;
@@ -3658,9 +3658,14 @@ function tfFahre(k, e, dt, W, s) {
   // Lenken dreht nur das Kart – die Bewegung folgt über den Grip (so entsteht Rutschen)
   const vAlt = k.vx * Math.sin(k.kurs) + k.vz * Math.cos(k.kurs);
   let lenk = e.lenk;
-  if (k.drift) { lenk = k.drift * (0.6 + 0.5 * Math.max(0, e.lenk * k.drift)) + e.lenk * 0.25; if (!k.luft) k.driftLad += dt * (0.7 + 0.6 * Math.abs(e.lenk)); }
+  if (k.drift) {
+    // Drift wie bei Mario Kart: Stick neutral = mittlerer Bogen, zur Kurve hin = eng, gegenlenken = weit (Spur korrigieren)
+    const mit = klemm(e.lenk * k.drift, -1, 1);
+    lenk = k.drift * (0.55 + 0.45 * mit);
+    if (!k.luft) k.driftLad += dt * (0.8 + 0.5 * Math.max(0, mit));   // eng gefahren lädt der Mini-Turbo schneller
+  }
   const tempoF = klemm(vAlt / 7, -1, 1), schnell = 1 - 0.3 * klemm(Math.abs(vAlt) / PH.MAX, 0, 1);
-  k.kurs -= lenk * 2.2 * tempoF * schnell * (k.drift ? 1.3 : 1) * (k.luft ? 0.35 : 1) * dt;
+  k.kurs -= lenk * 2.2 * tempoF * schnell * (k.drift ? 1.1 : 1) * (k.luft ? 0.35 : 1) * dt;
   const fx = Math.sin(k.kurs), fz = Math.cos(k.kurs);
   let vf = k.vx * fx + k.vz * fz, vl = k.vx * fz - k.vz * fx;
 
@@ -3673,7 +3678,7 @@ function tfFahre(k, e, dt, W, s) {
     if (!e.gas && !e.bremse) vf -= vf * 0.45 * dt;
     vf = Math.max(vf, -10);
     vf -= G * k.hangVor * dt * 0.55;                    // bergauf langsamer, bergab schneller
-    const vlNeu = vl * Math.exp(-U.griff * (k.drift ? 0.3 : 1) * dt);   // Seitenhalt: Eis rutscht, Asphalt klebt
+    const vlNeu = vl * Math.exp(-U.griff * (k.drift ? 0.75 : 1) * dt);   // Seitenhalt: Eis rutscht, Asphalt klebt; Drift zieht einen engen Bogen wie bei Mario Kart
     if (k.drift && vf > 0) vf = Math.min(Math.max(vf, max), Math.sqrt(Math.max(0, vf * vf + vl * vl - vlNeu * vlNeu)));   // beim Driften bleibt der Schwung erhalten
     vl = vlNeu;
     const gesamt = Math.hypot(vf, vl);                      // über Höchsttempo (Untergrund, Turbo vorbei): sanft abbremsen
@@ -3791,14 +3796,28 @@ function tfFahrhilfe(k, e, W, dt) {
   const sp = tfSpur(W, k.x, k.z);
   if (!sp) return aus;
   const rand = sp.d / sp.hw;
-  if (rand < 0.5) return aus;
-  // nur eingreifen, wenn das Kart nach außen hält
   const fx = Math.sin(k.kurs), fz = Math.cos(k.kurs), ox = k.x - sp.px, oz = k.z - sp.pz;
+  const vor = fx * sp.tx + fz * sp.tz >= 0 ? 1 : -1;
+  // Zielpunkt ein Stück voraus auf der Straße (folgt der Kurve), seitlicher Versatz bleibt teilweise erhalten
+  const blick = (k.drift ? 9 : 6) + v * (k.drift ? 0.4 : 0.3);
+  const vorn = tfSpur(W, sp.px + sp.tx * vor * blick, sp.pz + sp.tz * vor * blick) || sp;
+  const seite = klemm(rand, 0, 0.6) / Math.max(rand, 1e-3);   // Versatz höchstens bis 60 % der halben Breite
+  const zx = vorn.px + ox * seite, zz = vorn.pz + oz * seite;
+  if (k.drift) {
+    // Drift wie bei Mario Kart: der Bogen wird an die Kurve angepasst, damit man nicht nach außen getragen wird.
+    // Gemessen an der Fahrtrichtung (nicht an der Nase des Karts – die steht beim Driften schräg).
+    const fahrt = Math.atan2(k.vx, k.vz);
+    let diff = Math.atan2(zx - k.x, zz - k.z) - fahrt; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    const aussen = fx * ox + fz * oz > 0 || Math.sign(-diff) === k.drift ? 1 : 0.6;
+    const w = klemm(staerke * 2.2 + klemm((rand - 0.45) / 0.35, 0, 1) * 0.7, 0, 1.3) * aussen;
+    aus.lenk = klemm(aus.lenk + klemm(-diff * 6, -1.6, 1.6) * w, -1, 1);
+    return aus;
+  }
+  if (rand < 0.5) return aus;
+  // normal: nur eingreifen, wenn das Kart nach außen hält
   if (fx * ox + fz * oz <= 0) return aus;
-  const vor = fx * sp.tx + fz * sp.tz >= 0 ? 1 : -1, blick = 6 + v * 0.3;
-  const zx = sp.px + sp.tx * vor * blick + ox * 0.5, zz = sp.pz + sp.tz * vor * blick + oz * 0.5;
   let diff = Math.atan2(zx - k.x, zz - k.z) - k.kurs; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-  const wirkung = klemm((rand - 0.5) / 0.6, 0, 1) * staerke * (k.drift ? 0.5 : 1);
+  const wirkung = klemm((rand - 0.5) / 0.6, 0, 1) * staerke;
   aus.lenk = klemm(aus.lenk + klemm(-diff * 2.5, -1, 1) * wirkung, -1, 1);
   return aus;
 }
