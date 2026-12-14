@@ -1,0 +1,5 @@
+# Inhalte und Konten bleiben auf dem Spieleserver
+data/
+assets/
+config.json
+*.upload
