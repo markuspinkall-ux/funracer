@@ -252,7 +252,7 @@ body{background:#000}
 #sbHinweis{position:fixed;left:10px;right:10px;bottom:10px;background:#0d0b10cc;border-radius:10px;padding:6px 10px;color:#cfc6bb;font-size:12.5px;text-align:center}
 </style>
 <div id="sbUi" class="hide" aria-label="Strecken-Editor">
-  <div id="sbOben"><b>Strecken-Editor</b><select id="sbStrecke" aria-label="Strecke wählen"></select><button id="sbNeu">+ Neue Strecke</button><button id="sbLoeschen" class="rot">Strecke löschen</button><span class="platz"></span><select id="tfGegner" title="Gegner zum Rempeln – sie fahren die gezogene Straße ab" aria-label="Gegner bei der Testfahrt"><option value="0">ohne Gegner</option><option value="3" selected>3 Gegner</option><option value="5">5 Gegner</option></select><button id="tfLos" title="Strecke selbst abfahren">▶ Testfahrt</button><button id="sbZu">Schließen</button></div>
+  <div id="sbOben"><b>Strecken-Editor</b><select id="sbStrecke" aria-label="Strecke wählen"></select><button id="sbNeu">+ Neue Strecke</button><button id="sbLoeschen" class="rot">Strecke löschen</button><span class="platz"></span><select id="tfGegner" title="Gegner zum Rempeln – sie fahren die gezogene Straße ab" aria-label="Gegner bei der Testfahrt"><option value="0">ohne Gegner</option><option value="3" selected>3 Gegner</option><option value="5">5 Gegner</option></select><select id="tfHilfe" title="Fahrhilfe wie bei Mario Kart: hält dich sanft auf der Strecke" aria-label="Fahrhilfe"><option value="leicht">Fahrhilfe: leicht</option><option value="aus">Fahrhilfe: aus</option></select><button id="tfLos" title="Strecke selbst abfahren">▶ Testfahrt</button><button id="sbZu">Schließen</button></div>
   <div id="sbPalette"></div>
   <div id="sbSeite"><div id="sbTabs"><button data-tab="objekt">Objekt</button><button data-tab="strecke">Strecke</button><button data-tab="bib">Bibliothek</button><button data-tab="items">Items</button><button data-tab="cups">Cups</button></div><div id="sbInhalt"></div></div>
   <div id="sbHinweis"></div>
@@ -2987,7 +2987,7 @@ function tfWeltRichtung(o, lx, lz) { const t = deg(o.dreh || 0), c = Math.cos(t)
 
 // Fahrwelt aus der Strecke: befahrbare Flächen, Wände, Hindernisse, Turbo-Felder, Kisten, Seen
 function tfWelt(s) {
-  const W = { flaechen: [], waende: [], kloetze: [], runde: [], turbos: [], kisten: [], seen: [], wege: [], start: null, drinnen: s.umgebung === 'raum' };
+  const W = { flaechen: [], spuren: [], waende: [], kloetze: [], runde: [], turbos: [], kisten: [], seen: [], wege: [], start: null, drinnen: s.umgebung === 'raum' };
   for (const o of s.objekte) {
     const g = SB.obj.get(o.id), gx = o.x || 0, gz = o.z || 0;
     const gy = g ? g.position.y : (o.y || 0) + sbHoehe(s, gx, gz);
@@ -2996,11 +2996,18 @@ function tfWelt(s) {
       case 'gerade': {
         const L = o.laenge || 20;
         W.flaechen.push((x, z) => { const [lx, lz] = tfLokal(o, x, z, gx, gz); if (lz < 0 || lz > L) return null; const a = Math.abs(lx); return a <= w ? [gy + 0.03, 'asphalt'] : a <= w + 1.4 ? [gy + 0.05, 'kerb'] : null; });
+        W.spuren.push((x, z) => { const [lx, lz] = tfLokal(o, x, z, gx, gz); if (lz < 0 || lz > L) return null; const [px, pz] = tfWeltRichtung(o, 0, lz), [tx, tz] = tfWeltRichtung(o, 0, 1); return { px: gx + px, pz: gz + pz, tx, tz, d: Math.abs(lx), hw: w }; });
         break;
       }
       case 'kurve': {
         const { R, ang, s: sg } = sbKurvenDaten(o);
         W.flaechen.push((x, z) => { const [lx, lz] = tfLokal(o, x, z, gx, gz), u = sg * lx + R, a = Math.atan2(lz, u); if (a < 0 || a > ang) return null; const d = Math.abs(Math.hypot(u, lz) - R); return d <= w ? [gy + 0.03, 'asphalt'] : d <= w + 1.4 ? [gy + 0.05, 'kerb'] : null; });
+        W.spuren.push((x, z) => {
+          const [lx, lz] = tfLokal(o, x, z, gx, gz), u = sg * lx + R, a = Math.atan2(lz, u);
+          if (a < 0 || a > ang) return null;
+          const [px, pz] = tfWeltRichtung(o, sg * (-R + R * Math.cos(a)), R * Math.sin(a)), [tx, tz] = tfWeltRichtung(o, -sg * Math.sin(a), Math.cos(a));
+          return { px: gx + px, pz: gz + pz, tx, tz, d: Math.abs(Math.hypot(u, lz) - R), hw: w };
+        });
         break;
       }
       case 'pfad': {
@@ -3027,6 +3034,17 @@ function tfWelt(s) {
             if (d < bd) { bd = d; by = ay + (by2 - ay) * t; }
           }
           return bd <= hw ? [by + 0.15, 'asphalt'] : bd <= hw + 1.4 ? [by + 0.17, 'kerb'] : null;
+        });
+        W.spuren.push((x, z) => {
+          const liste = netz.get(Math.floor(x / Z) + ',' + Math.floor(z / Z));
+          if (!liste) return null;
+          let bd = Infinity, best = null;
+          for (const i of liste) {
+            const [ax, , az] = P[i], [bx, , bz] = P[i + 1], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1e-6;
+            const t = klemm(((x - ax) * dx + (z - az) * dz) / l2, 0, 1), px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz);
+            if (d < bd) { const l = Math.sqrt(l2); bd = d; best = { px, pz, tx: dx / l, tz: dz / l, d, hw }; }
+          }
+          return best;
         });
         let laenge = 0; for (let i = 1; i < P.length; i++) laenge += Math.hypot(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2]);
         W.wege.push({ P, hw, laenge });
@@ -3243,6 +3261,37 @@ function tfRempeln(ks) {
   }
 }
 
+// Fahrhilfe wie bei Mario Kart: weiches Lenken und ein sanfter Schubs zurück, wenn das Kart
+// auf den Streckenrand zuhält. Ganz leicht – wer bewusst abkürzen will, lenkt einfach dagegen.
+const FAHRHILFE = { aus: 0, leicht: 0.35 };
+let fahrhilfe = 'leicht';
+try { fahrhilfe = localStorage.getItem('funracer-fahrhilfe') || 'leicht'; } catch (e) {}
+function tfSpur(W, x, z) {
+  let best = null;
+  for (const f of W.spuren) { const r = f(x, z); if (r && r.d < r.hw + 6 && (!best || r.d - r.hw < best.d - best.hw)) best = r; }
+  return best;
+}
+function tfFahrhilfe(k, e, W, dt) {
+  // weiches Lenken: auch mit der Tastatur kein hartes Einschlagen
+  k.lenkWeich += (e.lenk - k.lenkWeich) * Math.min(1, dt * (Math.abs(e.lenk) > Math.abs(k.lenkWeich) ? 9 : 14));
+  const aus = { ...e, lenk: k.lenkWeich };
+  const staerke = FAHRHILFE[fahrhilfe] ?? 0.35, v = Math.hypot(k.vx, k.vz);
+  if (!staerke || k.luft || v < 8) return aus;
+  const sp = tfSpur(W, k.x, k.z);
+  if (!sp) return aus;
+  const rand = sp.d / sp.hw;
+  if (rand < 0.5) return aus;
+  // nur eingreifen, wenn das Kart nach außen hält
+  const fx = Math.sin(k.kurs), fz = Math.cos(k.kurs), ox = k.x - sp.px, oz = k.z - sp.pz;
+  if (fx * ox + fz * oz <= 0) return aus;
+  const vor = fx * sp.tx + fz * sp.tz >= 0 ? 1 : -1, blick = 6 + v * 0.3;
+  const zx = sp.px + sp.tx * vor * blick + ox * 0.5, zz = sp.pz + sp.tz * vor * blick + oz * 0.5;
+  let diff = Math.atan2(zx - k.x, zz - k.z) - k.kurs; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+  const wirkung = klemm((rand - 0.5) / 0.6, 0, 1) * staerke * (k.drift ? 0.5 : 1);
+  aus.lenk = klemm(aus.lenk + klemm(-diff * 2.5, -1, 1) * wirkung, -1, 1);
+  return aus;
+}
+
 // Gegner fahren die längste gezogene Straße ab
 function tfKi(k, W) {
   const weg = W.wege[0];
@@ -3288,7 +3337,7 @@ async function tfStart() {
     SB.scene.add(mod.g);
     const y = tfBoden(W, s, x, z, 50).y;
     const k = { spieler, mod, x, y, z, vx: 0, vz: 0, vy: 0, kurs: st.kurs, luft: false, hop: false, drift: 0, driftLad: 0, driftAlt: false, boost: 0, item: '', art: 'asphalt',
-      hangVor: 0, pitch: 0, roll: 0, gier: 0, trafo: 0, roulette: 0, naechstes: null, sicherZeit: 0, sicher: { x, z, y, kurs: st.kurs }, koennen: spieler ? 1 : 0.84 + Math.random() * 0.1, spur: (Math.random() - 0.5) * 0.8, wegIdx: 0 };
+      hangVor: 0, pitch: 0, roll: 0, gier: 0, trafo: 0, roulette: 0, lenkWeich: 0, naechstes: null, sicherZeit: 0, sicher: { x, z, y, kurs: st.kurs }, koennen: spieler ? 1 : 0.84 + Math.random() * 0.1, spur: (Math.random() - 0.5) * 0.8, wegIdx: 0 };
     if (!spieler && W.wege.length) { const P = W.wege[0].P; let bd = Infinity; P.forEach((p, i) => { const d = (p[0] - x) ** 2 + (p[2] - z) ** 2; if (d < bd) { bd = d; k.wegIdx = i; } }); }
     TF.karts.push(k);
   }
@@ -3319,7 +3368,7 @@ function tfSchritt(dt) {
   tastenAlt.clear(); for (const t of tasten) tastenAlt.add(t);
   if (e.start) { tfEnde(); return; }
   const { W, s } = TF, ks = TF.karts;
-  const eingaben = ks.map(k => k.spieler ? e : tfKi(k, W));
+  const eingaben = ks.map(k => k.spieler ? tfFahrhilfe(k, e, W, dt) : tfKi(k, W));
   // feste kleine Schritte: stabil auch bei wenig Bildern pro Sekunde
   const n = Math.max(1, Math.ceil(dt / PH.SCHRITT)), h = dt / n;
   for (let i = 0; i < n; i++) {
@@ -3417,6 +3466,8 @@ function tfHud() {
   balken.style.background = '#' + (stufe ? stufe[2] : 0xffffaa).toString(16).padStart(6, '0');
 }
 $('#tfLos').addEventListener('click', tfStart);
+$('#tfHilfe').value = fahrhilfe in FAHRHILFE ? fahrhilfe : 'leicht';
+$('#tfHilfe').addEventListener('change', e => { fahrhilfe = e.target.value; try { localStorage.setItem('funracer-fahrhilfe', fahrhilfe); } catch (x) {} });
 
 // ---------- Items (Zufall aus der Kiste) – jedes Item mit eigenem GLB-Modell ----------
 const ITEM_WIRKUNGEN = [['boost', 'Turbo (Boost)']];
