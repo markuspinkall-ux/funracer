@@ -1709,6 +1709,7 @@ function schleife() {
   if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) $('#msg').style.opacity = 0; }
   if (zustand === 'testfahrt' || zustand === 'baukasten') { SB_LW.schritt(dt); sbLavaSchritt(dt); }
   if (zustand === 'testfahrt' && TF.aktiv && TF.online) {
+    SB_LW.schritt(dt); sbLavaSchritt(dt);
     onlineSchritt(dt);
     renderer.render(SB.scene, TF.cam);
     leistungMessen();
@@ -5972,7 +5973,8 @@ SB_BAU.lava = (g, o) => {
   const glut = sbGlow(); glut.scale.set(Math.max(b, l) * 0.9, Math.min(b, l) * 0.5, 1); glut.position.y = 1.2; glut.material = glut.material.clone(); glut.material.color.set('#ff6a1a'); glut.material.opacity = 0.35; g.add(glut);
   g.userData.lava = [b / 2, l / 2, r];
 };
-function sbLavaSchritt(dt) { for (const t of SB_LAVA) { t.offset.x += dt * 0.012; t.offset.y += dt * 0.025; } }
+function sbLavaSchritt(dt) { BEW_ZEIT.value += dt; sbLavaSchritt2(dt); }
+function sbLavaSchritt2(dt) { for (const t of SB_LAVA) { t.offset.x += dt * 0.012; t.offset.y += dt * 0.025; } }
 // Liegt ein Punkt in einem Lava-Becken? (abgerundete Ecken berücksichtigt)
 function tfInLava(W, x, z, y) {
   for (const l of W.lava) {
@@ -6086,6 +6088,132 @@ function tfGrinden(k, e, dt) {
   k.vx = tx * k.grindV; k.vz = tz * k.grindV;
 }
 
+
+// ---------- Gras- und Blumen-Pinsel ----------
+// Gespeichert als kompakte Zahlenlisten in der Strecke: gras = [x·10, z·10, …], blumen = [x·10, z·10, Farbe, …].
+// Gezeichnet mit Instanzen: alles Gras ist ein einziges Modell, alle Blumen zwei – sehr wenige Draw Calls.
+const BEW_MAX = { gras: 20000, blumen: 7000 }, BEW_ABSTAND = { gras: 0.55, blumen: 0.85 };
+const BLUMEN_FARBEN = [['rot', '#e8344a'], ['gelb', '#ffd23f'], ['weiss', '#f7f4ee'], ['blau', '#5b8cff'], ['lila', '#b065e8'], ['rosa', '#ff8fc0'], ['orange', '#ff8a2a']];
+const BEW_ZEIT = { value: 0 };
+const bewHash = (a, b) => { let h = Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+let bewGeoV = null;
+function bewGeometrien() {
+  if (bewGeoV) return bewGeoV;
+  // Grasbüschel: 5 schmale Halme (je ein Dreieck), unten dunkel, Spitze hell
+  const pos = [], col = [], unten = new THREE.Color('#2f6f1e'), oben = new THREE.Color('#7cc443');
+  for (let i = 0; i < 6; i++) {
+    const w = i / 6 * Math.PI * 2 + 0.4, r = 0.1 + (i % 2) * 0.12, bx = Math.cos(w) * r, bz = Math.sin(w) * r, h = 0.32 + (i % 3) * 0.1;
+    const nx = -Math.sin(w) * 0.075, nz = Math.cos(w) * 0.075, kipp = 0.16;
+    pos.push(bx - nx, 0, bz - nz, bx + nx, 0, bz + nz, bx + Math.cos(w) * kipp, h, bz + Math.sin(w) * kipp);
+    col.push(unten.r, unten.g, unten.b, unten.r, unten.g, unten.b, oben.r, oben.g, oben.b);
+  }
+  { const n = pos.length / 9; for (let t = 0; t < n; t++) { const P = pos.slice(t * 9, t * 9 + 9), Cc = col.slice(t * 9, t * 9 + 9); pos.push(...P.slice(3, 6), ...P.slice(0, 3), ...P.slice(6, 9)); col.push(...Cc.slice(3, 6), ...Cc.slice(0, 3), ...Cc.slice(6, 9)); } }   // Rückseite als eigenes Dreieck – gleich hell wie vorne
+  const gras = new THREE.BufferGeometry();
+  gras.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gras.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  gras.computeVertexNormals();
+  { const n = gras.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, n.getX(i) * 0.3, 1, n.getZ(i) * 0.3); n.needsUpdate = true; }   // weiches Licht wie bei Gras üblich
+  // Blume: Stiel + zwei Blätter + gelbe Mitte (feste Farben) und Blütenblätter (Farbe je Blume)
+  const teile = [], gruen = new THREE.Color('#3f8f32'), gelb = new THREE.Color('#ffcf3a');
+  const farbig = (geo, c) => { const g = geo.index ? geo.toNonIndexed() : geo; const a = []; for (let i = 0; i < g.attributes.position.count; i++) a.push(c.r, c.g, c.b); g.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); g.clearGroups(); return g; };
+  teile.push(farbig(new THREE.CylinderGeometry(0.022, 0.03, 0.62, 4).translate(0, 0.31, 0), gruen));
+  for (const s of [1, -1]) teile.push(farbig(new THREE.PlaneGeometry(0.2, 0.09).rotateY(Math.PI / 2 * s).rotateZ(0.5 * s).translate(0.09 * s, 0.2, 0), gruen));
+  teile.push(farbig(new THREE.SphereGeometry(0.06, 6, 4).scale(1, 0.6, 1).translate(0, 0.66, 0), gelb));
+  const stiel = mergeGeometries(teile, false);
+  const blatt = [];
+  for (let i = 0; i < 6; i++) { const w = i / 6 * Math.PI * 2; blatt.push(new THREE.CircleGeometry(0.1, 6).scale(1, 0.55, 1).rotateX(-Math.PI / 2 + 0.35).translate(0, 0.65, 0.1).rotateY(w).toNonIndexed()); }
+  blatt.forEach(g => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k); });
+  const kopf = mergeGeometries(blatt, false);
+  bewGeoV = { gras, stiel, kopf };
+  return bewGeoV;
+}
+function bewWind(mat, staerke) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uZeit = BEW_ZEIT;
+    sh.vertexShader = 'uniform float uZeit;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      { vec3 wp = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float h = max(position.y, 0.0);
+        float w = sin(uZeit * 1.7 + wp.x * 0.31 + wp.z * 0.23) * ${staerke} * h; transformed.x += w; transformed.z += w * 0.5; }`);
+  };
+  mat.customProgramCacheKey = () => 'bewuchs-wind-' + staerke;
+  return mat;
+}
+// Gras und Blumen der Strecke (neu) aufbauen
+function sbBewuchsBauen(s = SB.strecke) {
+  if (!SB.scene) return;
+  const alt = SB.scene.getObjectByName('bewuchs');
+  if (alt) { SB.scene.remove(alt); alt.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); }
+  const G = new THREE.Group(); G.name = 'bewuchs';
+  const geo = bewGeometrien(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), achse = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
+  const gras = s.gras || [], ng = gras.length / 2;
+  if (ng) {
+    const mesh = new THREE.InstancedMesh(geo.gras, bewWind(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), '0.16'), ng);
+    for (let i = 0; i < ng; i++) {
+      const x = gras[i * 2] / 10, z = gras[i * 2 + 1] / 10, r = bewHash(gras[i * 2], gras[i * 2 + 1]);
+      v.set(x, sbHoehe(s, x, z), z); q.setFromAxisAngle(achse, r * 6.283); sc.setScalar(0.75 + r * 0.6); sc.y *= 0.8 + bewHash(i, 7) * 0.5;
+      mesh.setMatrixAt(i, m.compose(v, q, sc));
+      c.setScalar(0.8 + bewHash(i, 3) * 0.4); mesh.setColorAt(i, c);
+    }
+    mesh.receiveShadow = true; mesh.frustumCulled = false; G.add(mesh);
+  }
+  const bl = s.blumen || [], nb = bl.length / 3;
+  if (nb) {
+    const stiel = new THREE.InstancedMesh(geo.stiel, bewWind(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), '0.1'), nb);
+    const kopf = new THREE.InstancedMesh(geo.kopf, bewWind(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.7 }), '0.1'), nb);
+    for (let i = 0; i < nb; i++) {
+      const x = bl[i * 3] / 10, z = bl[i * 3 + 1] / 10, r = bewHash(bl[i * 3], bl[i * 3 + 1]);
+      v.set(x, sbHoehe(s, x, z), z); q.setFromAxisAngle(achse, r * 6.283); sc.setScalar(0.85 + r * 0.5);
+      m.compose(v, q, sc); stiel.setMatrixAt(i, m); kopf.setMatrixAt(i, m);
+      kopf.setColorAt(i, c.set((BLUMEN_FARBEN[bl[i * 3 + 2]] || BLUMEN_FARBEN[0])[1]));
+    }
+    for (const x of [stiel, kopf]) { x.receiveShadow = true; x.frustumCulled = false; G.add(x); }
+  }
+  SB.scene.add(G);
+}
+// Pinsel: neue Büschel/Blumen im Kreis setzen (mit Mindestabstand, nicht auf Straßen und nicht im Wasser) oder wegradieren
+function sbBewuchsMalen(p) {
+  const s = SB.strecke, B = SB.bewuchs, r = B.radius;
+  if (B.art === 'weg') {
+    for (const [k, n] of [['gras', 2], ['blumen', 3]]) {
+      const a = s[k] || [], neu = [];
+      for (let i = 0; i < a.length; i += n) if (Math.hypot(a[i] / 10 - p.x, a[i + 1] / 10 - p.z) > r) for (let j = 0; j < n; j++) neu.push(a[i + j]);
+      if (neu.length !== a.length) { s[k] = neu; SB.bewNeu = true; }
+    }
+    SB.bewRaster = null;
+  } else {
+    const k = B.art, n = k === 'gras' ? 2 : 3, a = s[k] = s[k] || [], abst = BEW_ABSTAND[k] / Math.sqrt(Math.max(0.15, B.dichte));
+    if (a.length / n >= BEW_MAX[k]) { if (!SB.bewVoll) { SB.bewVoll = true; sage(`Höchstzahl erreicht (${BEW_MAX[k]} ${k === 'gras' ? 'Grasbüschel' : 'Blumen'}) – mehr würde schwächere Rechner ausbremsen.`, 3); } return; }
+    if (!SB.bewRaster || SB.bewRaster.k !== k) {   // Raster für den Mindestabstand
+      const R = new Map(); for (let i = 0; i < a.length; i += n) { const key = Math.floor(a[i] / 10) + ',' + Math.floor(a[i + 1] / 10); (R.get(key) || R.set(key, []).get(key)).push([a[i] / 10, a[i + 1] / 10]); }
+      SB.bewRaster = { k, R };
+    }
+    if (!SB.bewStrassen) SB.bewStrassen = sbStrassenMitten();
+    const R = SB.bewRaster.R, versuche = Math.ceil(Math.PI * r * r * 0.5);
+    const frei = (x, z) => { for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (const [px, pz] of R.get((Math.floor(x) + dx) + ',' + (Math.floor(z) + dz)) || []) if (Math.hypot(px - x, pz - z) < abst) return false; return true; };
+    const strasse = (x, z) => { for (const st of SB.bewStrassen) { const P = st.P; for (let i = 0; i < P.length - 1; i++) { const [ax, az] = P[i], dx = P[i + 1][0] - ax, dz = P[i + 1][1] - az, l2 = dx * dx + dz * dz || 1, t = klemm(((x - ax) * dx + (z - az) * dz) / l2, 0, 1); if (Math.hypot(x - ax - dx * t, z - az - dz * t) < st.b / 2 + 1.6) return true; } } return false; };
+    for (let i = 0; i < versuche && a.length / n < BEW_MAX[k]; i++) {
+      const w = Math.random() * 6.283, d = Math.sqrt(Math.random()) * r, x = p.x + Math.cos(w) * d, z = p.z + Math.sin(w) * d;
+      if (Math.abs(x) > 198 || Math.abs(z) > 198 || !frei(x, z) || strasse(x, z) || sbHoehe(s, x, z) < -0.25) continue;
+      const xi = Math.round(x * 10), zi = Math.round(z * 10);
+      if (k === 'gras') a.push(xi, zi);
+      else { const f = B.farbe === 'bunt' ? Math.floor(Math.random() * BLUMEN_FARBEN.length) : Math.max(0, BLUMEN_FARBEN.findIndex(f => f[0] === B.farbe)); a.push(xi, zi, f); }
+      const key = Math.floor(x) + ',' + Math.floor(z); (R.get(key) || R.set(key, []).get(key)).push([x, z]);
+      SB.bewNeu = true;
+    }
+  }
+  const jetzt = performance.now();
+  if (SB.bewNeu && jetzt - (SB.bewZeit || 0) > 90) { SB.bewZeit = jetzt; SB.bewNeu = false; sbBewuchsBauen(); }
+}
+function sbBewuchsPanel(p) {
+  const B = SB.bewuchs, s = SB.strecke, ng = (s.gras || []).length / 2, nb = (s.blumen || []).length / 3;
+  p.innerHTML = `<h4>Gras & Blumen malen</h4><div class="sbWahl">${[['gras', '🌱 Gras'], ['blumen', '🌼 Blumen'], ['weg', '🧽 Radierer']].map(([k, l]) => `<button data-bewart="${k}" class="${B.art === k ? 'an' : ''}">${l}</button>`).join('')}</div>
+    <p class="sbLeer" style="margin:8px 0 0">Radius: <b id="bewRadius">${B.radius}</b> m</p>
+    <input type="range" min="1" max="20" step="0.5" data-bewwert="radius" value="${B.radius}" style="width:100%">
+    ${B.art !== 'weg' ? sbFeld('Dichte', `<input type="range" min="0.2" max="1" step="0.05" data-bewwert="dichte" value="${B.dichte}">`) : ''}
+    ${B.art === 'blumen' ? sbFeld('Blumenfarbe', `<select data-bewfarbe>${[['bunt', '🌈 Bunt gemischt'], ...BLUMEN_FARBEN.map(([k]) => [k, k[0].toUpperCase() + k.slice(1).replace('ss', 'ß')])].map(([k, l]) => `<option value="${k}" ${B.farbe === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`) : ''}
+    <p class="sbLeer">Mit gedrückter linker Maustaste malen. Auf Straßen und im Wasser wächst nichts.<br>Grasbüschel: ${ng} / ${BEW_MAX.gras} · Blumen: ${nb} / ${BEW_MAX.blumen}</p>
+    <div class="sbKnoepfe"><button data-akt="bewallesweg" class="rot">Alles Gras & alle Blumen entfernen</button><button data-akt="pinselfertig">Fertig</button></div>`;
+}
+
+$('#sbInhalt').addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.bewwert) { SB.bewuchs[el.dataset.bewwert] = +el.value; SB.bewRaster = null; if (el.dataset.bewwert === 'radius') { const l = $('#bewRadius'); if (l) l.textContent = el.value; } } });
 // ---------- Katalog (unten): Kategorien mit Vorschaubildern ----------
 const SB_KATEGORIEN = [['strecke', '🛣️ Strecke'], ['bauwerke', '🌉 Brücken & Tunnel'], ['begrenzung', '🚧 Begrenzung'], ['gebaeude', '🏠 Häuser'], ['natur', '🌳 Natur'], ['deko', '💡 Deko & Licht'], ['eigene', '📦 Eigene Modelle']];
 const SB_KATALOG = [
@@ -6097,7 +6225,7 @@ const SB_KATALOG = [
   ['gebaeude', 'fenster', 'kreuz', 'Fenster'], ['gebaeude', 'fenster', 'sprossen', 'Sprossenfenster'], ['gebaeude', 'fenster', 'laeden', 'Fenster mit Läden'], ['gebaeude', 'fenster', 'schau', 'Schaufenster'],
   ['gebaeude', 'tuer', 'holz', 'Haustür'], ['gebaeude', 'tuer', 'glas', 'Glastür'], ['gebaeude', 'tuer', 'doppel', 'Doppeltür'], ['gebaeude', 'tuer', 'garage', 'Garagentor'],
   ['gebaeude', 'dach', 'sattel', 'Satteldach'], ['gebaeude', 'dach', 'walm', 'Walmdach'], ['gebaeude', 'dach', 'pult', 'Pultdach'], ['gebaeude', 'dach', 'flach', 'Flachdach'],
-  ['natur', 'huegel', '', 'Hügel / Gelände'], ['natur', 'see', '', 'See'], ['natur', 'baum', 'laub', 'Laubbaum'], ['natur', 'baum', 'tanne', 'Tanne'], ['natur', 'baum', 'palme', 'Palme'], ['natur', 'baum', 'birke', 'Birke'], ['natur', 'baum', 'kirsche', 'Kirschbaum'], ['natur', 'baum', 'busch', 'Busch'],
+  ['natur', 'huegel', '', 'Hügel / Gelände'], ['natur', 'bewuchs', 'gras', 'Gras-Pinsel'], ['natur', 'bewuchs', 'blumen', 'Blumen-Pinsel'], ['natur', 'bewuchs', 'weg', 'Radierer (Gras & Blumen)'], ['natur', 'see', '', 'See'], ['natur', 'baum', 'laub', 'Laubbaum'], ['natur', 'baum', 'tanne', 'Tanne'], ['natur', 'baum', 'palme', 'Palme'], ['natur', 'baum', 'birke', 'Birke'], ['natur', 'baum', 'kirsche', 'Kirschbaum'], ['natur', 'baum', 'busch', 'Busch'],
   ['deko', 'laterne', 'klassisch', 'Laterne'], ['deko', 'laterne', 'modern', 'Straßenlaterne'], ['deko', 'laterne', 'doppel', 'Doppel-Laterne'], ['deko', 'plakat', 'aufsteller', 'Plakat'], ['deko', 'plakat', 'gross', 'Großplakat'], ['deko', 'leinwand', '', 'Videoleinwand']
 ].map(([kat, typ, art, name]) => ({ id: typ + ':' + art, kat, typ, art, name }));
 const SB_ARTEN = {
@@ -6167,6 +6295,8 @@ function sbLade(s, verlaufBehalten) {
   sbAuswahl(null);
   sbUmgebung(SB.scene, s, true);
   for (const o of s.objekte) sbHinzu(o);
+  SB.bewRaster = null; SB.bewStrassen = null;
+  sbBewuchsBauen(s);
   sbStreckenListe();
 }
 function sbHinzu(o) { const g = sbBaue(o, SB.strecke); SB.scene.add(g); SB.obj.set(o.id, g); return g; }
@@ -6322,6 +6452,7 @@ function sbTurboSetzen(p) {
 // Teil auswählen → dann dort setzen, wo man mit der Maus hinklickt (Vorschau folgt der Maus)
 function sbPlatziere(typ, extra = {}, p = null) {
   if (typ === 'start' || typ === 'turbo') { sbWerkzeug(typ); sbPanel('objekt'); return; }
+  if (typ === 'bewuchs') { SB.bewuchs.art = extra.art || 'gras'; sbWerkzeug('bewuchs'); sbPanel('objekt'); return; }
   if (typ === 'wand' || typ === 'pfad' || typ === 'huegel') { SB.wandArt = typ === 'wand' ? (extra.art || '') : SB.wandArt; sbWerkzeug(typ); sbPanel('objekt'); return; }
   // Straßenteil bei ausgewähltem Straßenteil: direkt hinten anhängen (kein Klick nötig)
   const anhaengen = !p && STRASSE.has(typ) && SB.auswahl && STRASSE.has(SB.auswahl.typ);
@@ -6378,7 +6509,7 @@ function sbSeeAusheben(o) {
 function sbGelaendeNeu(alles) {
   const m = SB.scene.getObjectByName('gelaende');
   if (m) sbGelaendeAktualisieren(m, SB.strecke);
-  if (alles !== false) for (const o of SB.strecke.objekte) { if (o.typ === 'pfad' || o.typ === 'turbo' || o.typ === 'grind') sbNeuBauen(o); else { const g = SB.obj.get(o.id); if (g) sbSetzeLage(g, o); } }
+  if (alles !== false) { for (const o of SB.strecke.objekte) { if (o.typ === 'pfad' || o.typ === 'turbo' || o.typ === 'grind') sbNeuBauen(o); else { const g = SB.obj.get(o.id); if (g) sbSetzeLage(g, o); } } sbBewuchsBauen(); }
   sbMarkieren();
 }
 // Pinsel: Gelände anheben, absenken, glätten oder einebnen
@@ -6473,6 +6604,7 @@ function sbWerkzeug(w) {
   if (w === 'setzen') sbGeistBauen(SB.setzen.typ === 'dach' ? { y: SB.strecke.wandHoehe || 4 } : null);   // durchsichtige Vorschau, die der Maus folgt
   sbKatAnzeigen();
   $('#sbHinweis').textContent = w === 'wand' ? 'Wand ziehen: Startpunkt anklicken, dann Endpunkt – weitere Klicks setzen die Wand fort. Esc oder Rechtsklick beendet.'
+    : w === 'bewuchs' ? (SB.bewuchs.art === 'weg' ? 'Radierer: mit gedrückter linker Maustaste über Gras und Blumen fahren. Radius rechts einstellen. Esc oder Rechtsklick beendet.' : 'Malen: mit gedrückter linker Maustaste ' + (SB.bewuchs.art === 'gras' ? 'Gras' : 'Blumen') + ' auf den Boden malen. Radius, Dichte' + (SB.bewuchs.art === 'blumen' ? ' und Farbe' : '') + ' rechts einstellen. Esc oder Rechtsklick beendet.')
     : w === 'huegel' ? 'Gelände formen: mit gedrückter linker Maustaste malen. Art, Größe und Stärke des Pinsels rechts einstellen. Esc oder Rechtsklick beendet.'
     : w === 'start' ? 'Start / Ziel: auf die Straße klicken – das Tor dockt dort quer zur Fahrbahn an, in Zeichenrichtung der Straße. Esc oder Rechtsklick bricht ab.'
     : w === 'setzen' ? (SB.setzen && (SB.setzen.typ === 'fenster' || SB.setzen.typ === 'tuer') ? 'Fahr mit der Maus an eine Hauswand – das Teil rastet grün in der Wand ein. Klick setzt es, weitere Klicks setzen weitere. Bild ↑ / Bild ↓: Höhe (mit Shift in großen Schritten) · Esc oder Rechtsklick beendet.'
@@ -6484,6 +6616,7 @@ function sbWerkzeug(w) {
 }
 
 // ---------- Maus & Tastatur im Editor ----------
+SB.bewuchs = { art: 'gras', radius: 4, dichte: 0.8, farbe: 'bunt' };
 // ---------- Katalog-Leiste, Vorschaubilder, Einrasten (Aufbau-Stil) ----------
 Object.assign(SB_NAMEN, { grind: 'Grind-Stange', rampe: 'Sprungrampe', schanze: 'Sprungschanze', lava: 'Lava-Becken', laterne: 'Laterne', baum: 'Baum', plakat: 'Plakat', leinwand: 'Videoleinwand', fenster: 'Fenster', tuer: 'Tür', dach: 'Dach', tunnel: 'Tunnel', bruecke: 'Brücke' });
 const SB_KATVOR = { 'fenster:kreuz': { y: 1 }, 'fenster:sprossen': { y: 1 }, 'fenster:laeden': { y: 1 }, 'fenster:schau': { y: 0.35 } };
@@ -6501,7 +6634,7 @@ function sbKatBeispiel(e) {
   return o;
 }
 function sbKatBild(e) {
-  if (e.typ === 'huegel' || e.typ === 'modell') return Promise.resolve('');
+  if (e.typ === 'huegel' || e.typ === 'modell' || e.typ === 'bewuchs') return Promise.resolve('');
   if (sbKatBilder.has(e.id)) return sbKatBilder.get(e.id);
   const p = new Promise(res => setTimeout(() => {
     try {
@@ -6532,7 +6665,7 @@ function sbKatEintraege(kat) {
 function sbKatalog() {
   const el = $('#sbPalette'), kat = SB.kat || 'strecke', liste = sbKatEintraege(kat);
   el.innerHTML = `<div class="sbKats">${SB_KATEGORIEN.map(([k, n]) => `<button data-kat="${k}" class="${k === kat ? 'an' : ''}">${n}</button>`).join('')}</div>
-    <div class="sbKacheln">${liste.map(e => `<button class="sbKachel" data-k="${esc(e.id)}" title="${esc(e.name)}"><span class="bild">${e.typ === 'huegel' ? '⛰️' : e.typ === 'modell' ? '📦' : ''}</span><span class="name">${esc(e.name)}</span></button>`).join('') || '<p class="sbLeer">Noch keine eigenen Modelle – GLB-Dateien lädst du im Reiter „Bibliothek“ hoch.</p>'}</div>`;
+    <div class="sbKacheln">${liste.map(e => `<button class="sbKachel" data-k="${esc(e.id)}" title="${esc(e.name)}"><span class="bild">${e.typ === 'huegel' ? '⛰️' : e.typ === 'modell' ? '📦' : e.typ === 'bewuchs' ? { gras: '🌱', blumen: '🌼', weg: '🧽' }[e.art] : ''}</span><span class="name">${esc(e.name)}</span></button>`).join('') || '<p class="sbLeer">Noch keine eigenen Modelle – GLB-Dateien lädst du im Reiter „Bibliothek“ hoch.</p>'}</div>`;
   el.querySelectorAll('.sbKachel').forEach(b => { const e = liste.find(x => x.id === b.dataset.k); if (e) sbKatBild(e).then(url => { if (url) b.querySelector('.bild').style.backgroundImage = `url(${url})`; }); });
   sbKatAnzeigen();
 }
@@ -6685,7 +6818,7 @@ canvas.addEventListener('pointerdown', e => {
   if (zustand !== 'baukasten') return;
   canvas.setPointerCapture(e.pointerId);
   if (e.button === 2 || e.button === 1) {
-    if (['wand', 'pfad', 'huegel', 'start', 'turbo', 'setzen'].includes(SB.werkzeug) && e.button === 2 && !e.shiftKey) { sbWerkzeug(''); sbPanel('objekt'); return; }
+    if (['wand', 'pfad', 'huegel', 'bewuchs', 'start', 'turbo', 'setzen'].includes(SB.werkzeug) && e.button === 2 && !e.shiftKey) { sbWerkzeug(''); sbPanel('objekt'); return; }
     sbMaus = { art: e.button === 1 || e.shiftKey ? 'schieben' : 'drehen', x: e.clientX, y: e.clientY };
     return;
   }
@@ -6693,6 +6826,13 @@ canvas.addEventListener('pointerdown', e => {
     const p = sbGelaendePunkt(e);
     if (p) sbPinsel(p);
     sbMaus = { art: 'pinsel' };
+    return;
+  }
+  if (SB.werkzeug === 'bewuchs') {
+    const p = sbGelaendePunkt(e);
+    SB.bewStrassen = null; SB.bewVoll = false;
+    if (p) sbBewuchsMalen(p);
+    sbMaus = { art: 'bewuchs' };
     return;
   }
   const p = sbBodenPunkt(e);
@@ -6780,12 +6920,13 @@ canvas.addEventListener('pointermove', e => {
     if (SB.werkzeug === 'pfad') sbPfadVorschau(p);
   }
   if (sbMaus && sbMaus.art === 'pinsel') { const p = sbGelaendePunkt(e); if (p) sbPinsel(p); return; }
+  if (sbMaus && sbMaus.art === 'bewuchs') { const p = sbGelaendePunkt(e); if (p) { sbBewuchsMalen(p); if (SB.vorschauWand) SB.vorschauWand.position.set(p.x, p.y + 0.3, p.z); } return; }
   if (SB.werkzeug === 'setzen' && SB.geist) sbGeistFolgen(sbGelaendePunkt(e));
   if (!SB.werkzeug && !sbMaus) sbHover(e);
-  if (SB.werkzeug === 'huegel') {
-    const p = sbGelaendePunkt(e);
+  if (SB.werkzeug === 'huegel' || SB.werkzeug === 'bewuchs') {
+    const p = sbGelaendePunkt(e), bw = SB.werkzeug === 'bewuchs', rad = bw ? SB.bewuchs.radius : SB.pinsel.radius;
     if (SB.vorschauWand) SB.scene.remove(SB.vorschauWand);
-    if (p) { SB.vorschauWand = new THREE.Mesh(new THREE.RingGeometry(SB.pinsel.radius - 0.6, SB.pinsel.radius, 48), new THREE.MeshBasicMaterial({ color: 0xffd21a, depthTest: false, transparent: true })); SB.vorschauWand.rotation.x = -Math.PI / 2; SB.vorschauWand.position.set(p.x, p.y + 0.3, p.z); SB.vorschauWand.renderOrder = 30; SB.scene.add(SB.vorschauWand); }
+    if (p) { SB.vorschauWand = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.1, rad - Math.min(0.6, rad * 0.15)), rad, 48), new THREE.MeshBasicMaterial({ color: bw ? { gras: 0x6ee05a, blumen: 0xff8fc0, weg: 0xff5a4e }[SB.bewuchs.art] : 0xffd21a, depthTest: false, transparent: true })); SB.vorschauWand.rotation.x = -Math.PI / 2; SB.vorschauWand.position.set(p.x, p.y + 0.3, p.z); SB.vorschauWand.renderOrder = 30; SB.scene.add(SB.vorschauWand); }
   }
   if (sbMaus && sbMaus.art === 'griff' && SB.auswahl) {
     const p = sbBodenPunkt(e), o = SB.auswahl;
@@ -6829,6 +6970,7 @@ canvas.addEventListener('pointerup', () => {
   if ((sbMaus.art === 'ziehen' || sbMaus.art === 'griff') && sbMaus.bewegt) { sbSpeichern(); sbPanel('objekt'); }
   if (sbMaus.art === 'pfadziehen') sbSpeichern();
   if (sbMaus.art === 'pinsel') { sbGelaendeNeu(); sbSpeichern(); }
+  if (sbMaus.art === 'bewuchs') { sbBewuchsBauen(); SB.bewNeu = false; sbSpeichern(); sbPanel('objekt'); }
   sbMaus = null;
 });
 canvas.addEventListener('wheel', e => {
@@ -6899,6 +7041,7 @@ function sbPanel(tab) {
   SB.tab = tab;
   document.querySelectorAll('#sbTabs button').forEach(b => b.classList.toggle('an', b.dataset.tab === tab));
   const p = $('#sbInhalt'), s = SB.strecke, o = SB.auswahl;
+  if (tab === 'objekt' && SB.werkzeug === 'bewuchs') { sbBewuchsPanel(p); return; }
   if (tab === 'objekt' && SB.werkzeug === 'huegel') {
     const P = SB.pinsel;
     p.innerHTML = `<h4>Gelände formen</h4><div class="sbWahl">${[['hoch', 'Anheben'], ['runter', 'Absenken'], ['glatt', 'Glätten'], ['eben', 'Einebnen']].map(([k, l]) => `<button data-pinsel="${k}" class="${P.art === k ? 'an' : ''}">${l}</button>`).join('')}</div>
@@ -7020,6 +7163,8 @@ $('#sbUi').addEventListener('change', async e => {
   }
   if (el.dataset.raster != null) { SB.raster = Math.max(0, sbWertLesen(el)); return; }
   if (el.dataset.pinselwert) { SB.pinsel[el.dataset.pinselwert] = +el.value; return; }
+  if (el.dataset.bewwert) { SB.bewuchs[el.dataset.bewwert] = +el.value; SB.bewRaster = null; if (el.dataset.bewwert === 'radius') { const l = $('#bewRadius'); if (l) l.textContent = el.value; } return; }
+  if (el.dataset.bewfarbe != null) { SB.bewuchs.farbe = el.value; return; }
   if (el.dataset.bib && el.files) {
     const b = sbBib(), art = el.dataset.bib;
     for (const f of el.files) {
@@ -7082,6 +7227,11 @@ $('#sbUi').addEventListener('click', e => {
   else if (b.dataset.akt === 'kopie') sbKopieren();
   else if (b.dataset.pinsel) { SB.pinsel.art = b.dataset.pinsel; sbPanel('objekt'); }
   else if (b.dataset.akt === 'pinselfertig') { sbWerkzeug(''); sbPanel('objekt'); }
+  else if (b.dataset.bewart) { SB.bewuchs.art = b.dataset.bewart; SB.bewRaster = null; SB.katAktiv = 'bewuchs:' + b.dataset.bewart; sbWerkzeug('bewuchs'); sbPanel('objekt'); }
+  else if (b.dataset.akt === 'bewallesweg') {
+    if (b.dataset.sicher !== '1') { b.dataset.sicher = '1'; b.textContent = 'Wirklich alles entfernen?'; return; }
+    SB.strecke.gras = []; SB.strecke.blumen = []; SB.bewRaster = null; sbBewuchsBauen(); sbSpeichern(); sbPanel('objekt');
+  }
   else if (b.dataset.akt === 'gelaendenull') { if (b.dataset.sicher !== '1') { b.dataset.sicher = '1'; b.textContent = 'Wirklich alles flach machen?'; return; } SB.strecke.gelaende = null; sbGelaende(SB.strecke); sbGelaendeNeu(); sbSpeichern(); sbPanel('objekt'); }
   else if (b.dataset.akt === 'pfadgelaende' && SB.auswahl) sbGelaendeAnStrasse(SB.auswahl);
   else if (b.dataset.akt === 'seeaus' && SB.auswahl) { sbSeeAusheben(SB.auswahl); sbSpeichern(); }
