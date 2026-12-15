@@ -272,6 +272,17 @@ body{background:#000}
 .sbListe{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .sbListe li{display:flex;gap:6px;align-items:center}
 .sbCup{border:1px solid #ffffff1a;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}
+#leistung{position:fixed;left:170px;top:72px;z-index:5;display:flex;flex-direction:column;gap:3px;padding:7px 10px;border-radius:10px;background:#0d0b10e6;border:1px solid #ffffff1f;font:12.5px Rubik,system-ui,sans-serif;color:#e8e2da;cursor:pointer;user-select:none;min-width:168px;font-variant-numeric:tabular-nums}
+#leistung.tf{left:20px;top:56px}
+#leistung .lz{display:flex;align-items:center;gap:7px;justify-content:space-between}
+#leistung .lz span{color:#a59c92}
+#leistung .lz b{font-weight:700;margin-left:auto}
+#leistung i{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;background:#3fbf5a;box-shadow:0 0 6px currentColor}
+#leistung .gruen{color:#5fdc77}#leistung .gelb{color:#ffd23f}#leistung .rot{color:#ff5a4e}
+#leistung i.gruen{background:#3fbf5a}#leistung i.gelb{background:#ffcc1f}#leistung i.rot{background:#ff3b30}
+#leistung .lkopf{font-weight:700;font-size:13px;display:flex;align-items:center;gap:7px}
+#leistung .lmehr{color:#a59c92;font-size:11.5px;line-height:1.35;max-width:220px}
+#leistung.klein .lz,#leistung.klein .lmehr{display:none}
 #sbHinweis{position:fixed;left:10px;right:10px;bottom:10px;background:#0d0b10cc;border-radius:10px;padding:6px 10px;color:#cfc6bb;font-size:12.5px;text-align:center}
 </style>
 <div id="sbUi" class="hide" aria-label="Strecken-Editor">
@@ -299,6 +310,13 @@ body{background:#000}
 #tfWasser{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 30%,#3aa0ff22,#0a3a7a66)}
 .sbItemBild{width:56px;height:56px;object-fit:contain;background:#0004;border-radius:8px}
 </style>
+<div id="leistung" class="hide" title="Klicken: ein-/ausklappen" aria-live="off">
+  <div class="lkopf"><i id="lAmpel"></i><span id="lText">Leistung</span></div>
+  <div class="lz"><i id="lFpsA"></i><span>FPS</span><b id="lFps">–</b></div>
+  <div class="lz"><i id="lCallsA"></i><span>Draw Calls</span><b id="lCalls">–</b></div>
+  <div class="lz"><i id="lTriA"></i><span>Dreiecke</span><b id="lTri">–</b></div>
+  <div class="lmehr" id="lMehr"></div>
+</div>
 <div id="tfWasser" class="hide"></div>
 <div id="tfHud" class="hide">
   <div class="tfOben"><b>Testfahrt</b> · <span id="tfArt">Asphalt</span></div>
@@ -1426,6 +1444,54 @@ function padKnoepfe(p) {
   padAlt = jetzt;
 }
 
+// ================= Leistungsanzeige (Editor + Testfahrt) =================
+// Grenzen für „läuft auch auf schwachen Laptops mit Onboard-Grafik mit 30 FPS“.
+// [grün bis, gelb bis] – darüber rot. Bei FPS umgekehrt: [grün ab, gelb ab].
+const LEISTUNG = { calls: [150, 300], dreiecke: [200000, 500000], fps: [50, 30] };
+const LM = { bilder: 0, seit: performance.now(), fps: 0, calls: 0, dreiecke: 0, spitzeCalls: 0, spitzeTri: 0, n: 0 };
+let lKlein = false;
+try { lKlein = localStorage.getItem('fr_leistung_klein') === '1'; } catch (e) {}
+const lStufe = (w, [g, y]) => w <= g ? 'gruen' : w <= y ? 'gelb' : 'rot';
+const lFpsStufe = w => w >= LEISTUNG.fps[0] ? 'gruen' : w >= LEISTUNG.fps[1] ? 'gelb' : 'rot';
+const lZahl = n => n >= 1e6 ? (n / 1e6).toFixed(2).replace('.', ',') + ' Mio.' : n >= 1e4 ? Math.round(n / 1000) + ' Tsd.' : String(n);
+function lSetze(id, wert, stufe) {
+  const b = $('#' + id), a = $('#' + id + 'A');
+  b.textContent = wert; b.className = stufe; a.className = stufe;
+}
+function leistungMessen() {
+  const el = $('#leistung');
+  const an = zustand === 'baukasten' || zustand === 'testfahrt';
+  if (!an) { if (!el.classList.contains('hide')) el.classList.add('hide'); LM.bilder = 0; LM.seit = performance.now(); return; }
+  if (el.classList.contains('hide')) el.classList.remove('hide');
+  el.classList.toggle('tf', zustand === 'testfahrt');
+  el.classList.toggle('klein', lKlein);
+  const inf = renderer.info.render;
+  LM.bilder++; LM.calls += inf.calls; LM.dreiecke += inf.triangles; LM.n++;
+  LM.spitzeCalls = Math.max(LM.spitzeCalls, inf.calls); LM.spitzeTri = Math.max(LM.spitzeTri, inf.triangles);
+  const jetzt = performance.now();
+  if (jetzt - LM.seit < 500) return;               // zweimal pro Sekunde aktualisieren
+  const fps = Math.round(LM.bilder * 1000 / (jetzt - LM.seit));
+  const calls = LM.spitzeCalls, tri = LM.spitzeTri; // Spitzenwert im Zeitfenster zählt
+  LM.bilder = 0; LM.seit = jetzt; LM.calls = LM.dreiecke = LM.n = 0; LM.spitzeCalls = LM.spitzeTri = 0;
+  const sF = lFpsStufe(fps), sC = lStufe(calls, LEISTUNG.calls), sT = lStufe(tri, LEISTUNG.dreiecke);
+  lSetze('lFps', fps, sF); lSetze('lCalls', calls, sC); lSetze('lTri', lZahl(tri), sT);
+  const rang = { gruen: 0, gelb: 1, rot: 2 };
+  const ges = [sF, sC, sT].reduce((a, b) => rang[b] > rang[a] ? b : a, 'gruen');
+  $('#lAmpel').className = ges;
+  $('#lText').textContent = ges === 'gruen' ? 'Alles okay' : ges === 'gelb' ? 'Geht gerade noch' : 'Kritisch – ruckelt bald';
+  const mem = renderer.info.memory;
+  const tipps = [];
+  if (sC !== 'gruen') tipps.push('Zu viele Einzelobjekte: gleiche Häuser/Bäume wiederverwenden, kleine Teile zusammenfassen.');
+  if (sT !== 'gruen') tipps.push('Zu viele Dreiecke: einfachere Modelle (Low-Poly) nehmen oder Nebel/Sichtweite verkürzen.');
+  if (sF === 'rot' && sC === 'gruen' && sT === 'gruen') tipps.push('FPS niedrig, obwohl Objekte okay sind: evtl. Schatten oder große Texturen.');
+  $('#lMehr').textContent = (zustand === 'baukasten' ? 'Editor-Ansicht zeigt mehr als beim Fahren – entscheidend ist die Testfahrt. ' : '') +
+    `Texturen: ${mem.textures} · Modelle: ${mem.geometries}` + (tipps.length ? ' · ' + tipps.join(' ') : '');
+}
+$('#leistung').addEventListener('click', () => {
+  lKlein = !lKlein; $('#leistung').classList.toggle('klein', lKlein);
+  try { localStorage.setItem('fr_leistung_klein', lKlein ? '1' : '0'); } catch (e) {}
+});
+
 // ================= Hauptschleife =================
 const uhr = new THREE.Clock();
 const tmp = new THREE.Vector3();
@@ -1441,11 +1507,13 @@ function schleife() {
   if (zustand === 'testfahrt' && TF.aktiv) {
     tfSchritt(dt);
     renderer.render(SB.scene, TF.cam);
+    leistungMessen();
     return;
   }
   if (zustand === 'baukasten' && SB.scene) {
     sbSchritt(dt);
     renderer.render(SB.scene, SB.cam);
+    leistungMessen();
     return;
   }
   if (zustand === 'rennen' && rennen) {
@@ -1453,6 +1521,7 @@ function schleife() {
     renderer.render(R.scene, R.cam);
     return;
   }
+  if (zustand !== 'baukasten' && zustand !== 'testfahrt') leistungMessen();
   schilderSchritt(dt);
 
   if (zustand === 'titel' || zustand === 'spiel') {
@@ -4769,6 +4838,7 @@ function sbOeffnen() {
 }
 function sbSchliessen() {
   sbWerkzeug('');
+  $('#leistung').classList.add('hide');
   $('#sbUi').classList.add('hide');
   zustand = 'titel';
   $('#zahnrad').classList.remove('hide');
