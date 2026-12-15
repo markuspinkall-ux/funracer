@@ -433,7 +433,7 @@ body{background:#000}
       </div>
       <div id="patchBereich" class="hide">
         <h3>Server aktualisieren (Patch)</h3>
-        <p class="hinweis">Deine Änderungen gehen automatisch kurz nach dem Speichern an alle Besucher (sie sehen sie beim nächsten Laden). Konten und Daten (Ordner data/) bleiben unangetastet. „Aktuellen Stand veröffentlichen“ schickt zusätzlich die Spieldatei aus diesem Browser mit. „Spielpaket einspielen“ nimmt eine ZIP, z. B. die neueste Version aus der Vorschau.</p>
+        <p class="hinweis">Deine Änderungen gehen automatisch kurz nach dem Speichern an alle Besucher (sie sehen sie beim nächsten Laden). Konten und Daten (Ordner data/) bleiben unangetastet. „Aktuellen Stand veröffentlichen“ schickt deine Inhalte (Einstellungen, Grafiken, Strecken …) und holt dazu den neuesten Spielcode direkt von GitHub – egal, welches Gerät oder welche Version gerade im Browser geladen ist. „Spielpaket einspielen“ nimmt eine ZIP, z. B. die neueste Version aus der Vorschau.</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button id="patchJetzt">Aktuellen Stand veröffentlichen</button><label class="btn">Spielpaket (ZIP) einspielen<input id="patchZip" type="file" accept=".zip,application/zip" style="display:none"></label></div>
         <p class="hinweis" id="patchStatus"></p>
         <h3>Update von GitHub</h3>
@@ -7239,12 +7239,12 @@ function sha1Selbst(d) {
   return [h0, h1, h2, h3, h4].map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
 }
 function patchStatus(t) { $('#patchStatus').textContent = t; }
-async function patchEinspielen(liste) {
+async function patchEinspielen(liste, { neuLaden = true } = {}) {
   patchStatus('Vergleiche mit dem Server …');
   const vorhanden = (await api('dateien')).dateien || {};
   const neu = [];
   for (const d of liste) if (vorhanden[d.pfad] !== await sha1(d.daten)) neu.push(d);
-  if (!neu.length) { patchStatus('Alles aktuell – keine Datei musste geändert werden.'); return; }
+  if (!neu.length) { patchStatus('Alles aktuell – keine Datei musste geändert werden.'); return 0; }
   let n = 0, kb = 0;
   for (const d of neu) {
     patchStatus(`Lade hoch (${++n}/${neu.length}): ${d.pfad}`);
@@ -7254,11 +7254,31 @@ async function patchEinspielen(liste) {
   }
   const serverNeu = neu.some(d => d.pfad === 'server.js');
   patchStatus(`Fertig: ${neu.length} Datei(en) aktualisiert (${Math.round(kb)} KB), alle übrigen waren schon aktuell.` + (serverNeu ? ' Server startet neu …' : ' Seite wird neu geladen …'));
+  if (!neuLaden) return neu.length;
   if (serverNeu) { try { await api('neustart', {}); } catch (e) {} }
   setTimeout(() => location.reload(), serverNeu ? 4000 : 1500);
+  return neu.length;
 }
 $('#patchJetzt').addEventListener('click', async () => {
-  try { await patchEinspielen(await sammleDateien()); } catch (e) { patchStatus('Fehler: ' + e.message); }
+  const k = $('#patchJetzt'); k.disabled = true;
+  try {
+    // Spielcode (index.html, server.js …) kommt immer von GitHub, nicht aus diesem Browser. Sonst schiebt ein Gerät,
+    // das noch eine ältere Version geladen hat (z. B. das Handy), diese alte Version zurück auf den Server.
+    patchStatus('Prüfe GitHub …');
+    let gh = null; try { gh = await api('update'); } catch (e) {}
+    const github = !!(gh && !gh.fehler && gh.neu);
+    let liste = await sammleDateien();
+    if (github) liste = liste.filter(d => d.pfad === 'config.json' || d.pfad.startsWith('assets/'));
+    const update = github && gh.installiert !== gh.neu.sha;
+    const n = await patchEinspielen(liste, { neuLaden: !update });
+    if (update) {
+      patchStatus((n ? 'Deine Inhalte sind drauf. ' : '') + `Hole den neuesten Spielcode von GitHub („${gh.neu.nachricht}“) …`);
+      const j = await api('update', {});
+      patchStatus('Fertig: Spiel ist auf dem neuesten Stand' + (j.neustart ? ' – Server startet neu …' : ' – Seite wird neu geladen …'));
+      setTimeout(() => location.reload(), j.neustart ? 4000 : 1500);
+    } else if (github && !n) patchStatus('Alles aktuell: Spielcode ist der neueste von GitHub, deine Inhalte sind schon drauf.');
+  } catch (e) { patchStatus('Fehler: ' + e.message); }
+  k.disabled = false;
 });
 $('#patchZip').addEventListener('change', async e => {
   e.stopPropagation();
