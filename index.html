@@ -202,7 +202,23 @@ body{background:#000}
 #lobbyFenster #fahrerBild{height:min(320px,42vh);background:#16121a}
 #vorschauCanvas{width:100%;height:100%;display:block}
 #lobbyFenster .unten{margin:10px 0 0;color:#a59c92;font-size:13px;text-align:center}
-#lobbyFenster #lobby ul{max-height:none}
+#lobbyFenster #lobby ul{max-height:22vh}
+#lobbyFenster #lobby{display:flex;flex-direction:column}
+.cupKopf,.chatKopf{margin:14px 0 6px!important}
+#cupWahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#cupWahl button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;min-height:0;border-radius:12px;background:#0f0c12;border:2px solid #ffffff1a;color:var(--ink);font-size:13px}
+#cupWahl button img{width:100%;aspect-ratio:1;object-fit:contain}
+#cupWahl button small{color:#a59c92;font-size:11px}
+#cupWahl button.an{border-color:#ffd21a;box-shadow:0 0 0 2px #ffd21a55,0 0 18px #ffd21a40;background:#1d1710}
+#cupStrecken{margin:8px 0 0;color:#cfc4b8;font-size:13px;line-height:1.5}
+#chatVerlauf{flex:1;min-height:160px;max-height:34vh;overflow:auto;background:#0b090d;border:1px solid #ffffff14;border-radius:10px;padding:8px;font-size:14px;line-height:1.4}
+#chatVerlauf .m{margin:0 0 4px;overflow-wrap:anywhere}
+#chatVerlauf .m b{color:#ffcf6b}
+#chatVerlauf .m.ich b{color:#9fd59a}
+#chatVerlauf .m time{color:#7d746b;font-size:11px;margin-right:6px}
+#chatVerlauf .leer{color:#8a8078}
+#chatForm{display:flex;gap:6px;margin-top:6px}
+#chatForm input{flex:1;min-width:0;font:inherit;font-size:15px;color:var(--ink);background:#0f0d11;border:1px solid #3a3240;border-radius:8px;padding:6px 8px;min-height:38px}
 </style>
 <div id="lobbyFenster" class="ov hide" role="dialog" aria-label="Lobby">
   <div class="lbox">
@@ -212,10 +228,17 @@ body{background:#000}
         <h3>Dein Fahrer</h3>
         <div id="fahrerBild"><canvas id="vorschauCanvas"></canvas><div id="fahrerLeer" class="hide">Platz leer – GLB in den Einstellungen laden</div></div>
         <div class="reihe"><button id="fahrerLinks" aria-label="Vorheriger Fahrer">◀</button><div class="name"><span id="fahrerName"></span><small id="fahrerNr"></small></div><button id="fahrerRechts" aria-label="Nächster Fahrer">▶</button></div>
+        <h3 class="cupKopf">Cup</h3>
+        <div id="cupWahl" role="radiogroup" aria-label="Cup wählen"></div>
+        <p id="cupStrecken"></p>
       </div>
-      <div id="lobby"><h3>Online <span id="lobbyZahl"></span></h3><ul id="lobbyListe"></ul></div>
+      <div id="lobby"><h3>Online <span id="lobbyZahl"></span></h3><ul id="lobbyListe"></ul>
+        <h3 class="chatKopf">Chat</h3>
+        <div id="chatVerlauf" aria-live="polite"></div>
+        <form id="chatForm" autocomplete="off"><input id="chatText" maxlength="200" placeholder="Nachricht schreiben …" aria-label="Chat-Nachricht"><button type="submit">Senden</button></form>
+      </div>
     </div>
-    <p class="unten">Steuerkreuz ◀ ▶: Fahrer wählen · Ⓑ: zurück</p>
+    <p class="unten">Steuerkreuz ◀ ▶: Fahrer wählen · LB / RB oder ↑ ↓: Cup wählen · Ⓑ: zurück</p>
   </div>
 </div>
 <style>
@@ -1073,6 +1096,7 @@ function lobbyOeffnen() {
   $('#lobbyFenster').classList.remove('hide');
   bewegt = false; ziel = null; pfad = [];
   vorschauLaden();
+  cupsZeigen();
   musikFuerZustand();
 }
 function lobbySchliessen() { $('#lobbyFenster').classList.add('hide'); if (musikQuelle === 'lobbymusik') { musikQuelle = ''; musikFuerZustand(); } }
@@ -1116,6 +1140,8 @@ addEventListener('keydown', e => {
   if (lobbyOffen() && $('#einst').classList.contains('hide')) {
     if (e.code === 'ArrowLeft') fahrerWechsel(-1);
     if (e.code === 'ArrowRight') fahrerWechsel(1);
+    if (e.code === 'ArrowUp') cupWechsel(-1);
+    if (e.code === 'ArrowDown') cupWechsel(1);
     if (e.code === 'Escape' || e.code === 'Backspace') lobbySchliessen();
     return;
   }
@@ -1376,6 +1402,8 @@ function padKnoepfe(p) {
   if (p && lobbyOffen() && $('#einst').classList.contains('hide')) {
     if (neu(14)) fahrerWechsel(-1);
     if (neu(15)) fahrerWechsel(1);
+    if (neu(4) || neu(12)) cupWechsel(-1);
+    if (neu(5) || neu(13)) cupWechsel(1);
     if (neu(1) || neu(8)) lobbySchliessen();
   } else if (p && !$('#spEinst').classList.contains('hide')) {
     if (neu(1) || neu(8) || neu(9)) schliesseSpEinst();
@@ -1741,6 +1769,7 @@ const SLOTS = [
   ['podest', 'Podest in der Lobby (GLB)', '.glb,model/gltf-binary'],
   ...Array.from({ length: 8 }, (_, i) => ['platz:' + (i + 1), `Platzanzeige „${i + 1}.“ (Bild, PNG mit Transparenz)`, 'image/*']),
   ['lobbyHintergrund', 'Hintergrund Lobby-Fenster', 'image/*'],
+  ...Array.from({ length: 3 }, (_, i) => ['cup:' + (i + 1), `Cup ${i + 1} – Grafik in der Lobby (Bild, am besten quadratisches PNG mit Transparenz)`, 'image/*']),
   ['musik', 'Musik im Startbildschirm – Lied 1 (alle leer = eingebaute Melodie)', 'audio/*'],
   ...Array.from({ length: MENUE_LIEDER - 1 }, (_, i) => ['musik:' + (i + 2), `Musik im Startbildschirm – Lied ${i + 2}`, 'audio/*']),
   ['lobbymusik', 'Musik in der Lobby (leer = Startmusik läuft weiter)', 'audio/*'],
@@ -1909,6 +1938,7 @@ async function anwenden(slot) {
   if (slot === 'lobbyHintergrund') { await lobbyHintergrund(); return; }
   if (slot === 'podest') { await podestLaden(); return; }
   if (slot.startsWith('platz:')) { platzBilder.delete(+slot.slice(6)); return; }
+  if (slot.startsWith('cup:')) { cupBilder.delete(+slot.slice(4)); cupsZeigen(); return; }
   if (slot.startsWith('fahrer:')) { const i = +slot.slice(7); fahrerCache.delete(i); if (i === fahrerWahl) vorschauLaden(); return; }
   if (slot === 'logo') await ladeLogo();
   else if (slot === 'titelbild') { if (zustand !== 'spiel') await ladeTitelbild(); }
@@ -2661,6 +2691,68 @@ function vorschauRendern(dt) {
   VS.renderer.render(VS.scene, VS.cam);
 }
 
+// ================= Lobby: Cups =================
+let cupWahl = 0;
+try { cupWahl = +localStorage.getItem('funracer-cup') || 0; } catch (e) {}
+const cupBilder = new Map();
+const CUP_FARBEN = [['#e0a06a', '#8a4f24'], ['#eef0f4', '#8c93a0'], ['#ffe27a', '#b8860b']];
+function cupPlatzhalter(i, name) {   // Pokal als Platzhalter – wird durch die eigene Grafik (Slot „Cup n“) ersetzt
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const g = cv.getContext('2d'), [hell, dunkel] = CUP_FARBEN[i % 3], v = g.createLinearGradient(60, 0, 196, 0);
+  v.addColorStop(0, dunkel); v.addColorStop(0.45, hell); v.addColorStop(1, dunkel);
+  g.fillStyle = v; g.strokeStyle = dunkel; g.lineWidth = 10;
+  g.beginPath(); g.arc(70, 78, 30, Math.PI * 0.5, Math.PI * 1.5, false); g.stroke();
+  g.beginPath(); g.arc(186, 78, 30, Math.PI * 1.5, Math.PI * 0.5, false); g.stroke();
+  g.beginPath(); g.moveTo(62, 40); g.lineTo(194, 40); g.quadraticCurveTo(190, 140, 128, 156); g.quadraticCurveTo(66, 140, 62, 40); g.fill();
+  g.fillRect(116, 150, 24, 34); g.fillRect(84, 184, 88, 18); g.fillStyle = dunkel; g.fillRect(74, 202, 108, 22);
+  g.fillStyle = '#fff'; g.font = 'bold 44px Rubik, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), 128, 92);
+  return cv.toDataURL();
+}
+async function cupBild(i) {
+  if (cupBilder.has(i)) return cupBilder.get(i);
+  const blob = await datei('cup:' + (i + 1), [`assets/cups/${i + 1}.png`]);
+  const url = blob ? URL.createObjectURL(blob) : cupPlatzhalter(i);
+  cupBilder.set(i, url);
+  return url;
+}
+function cupsZeigen() {
+  const cups = sbCups().slice(0, 3), box = $('#cupWahl');
+  if (!box) return;
+  cupWahl = Math.min(cupWahl, Math.max(0, cups.length - 1));
+  box.innerHTML = cups.map((c, i) => `<button type="button" role="radio" aria-checked="${i === cupWahl}" class="${i === cupWahl ? 'an' : ''}" data-cupwahl="${i}"><img alt="" data-cupbild="${i}"><span>${esc(c.name)}</span><small>${c.strecken.length} / ${CUP_STRECKEN} Strecken</small></button>`).join('');
+  box.querySelectorAll('[data-cupbild]').forEach(img => cupBild(+img.dataset.cupbild).then(url => { img.src = url; }));
+  const c = cups[cupWahl], namen = Array.from({ length: CUP_STRECKEN }, (_, n) => { const st = c && sbStrecken().find(x => x.id === c.strecken[n]); return `${n + 1}. ${st ? esc(st.name) : '<span style="color:#7d746b">– noch keine Strecke –</span>'}`; });
+  $('#cupStrecken').innerHTML = c ? `<b>${esc(c.name)}</b> · je 3 Runden<br>${namen.join('<br>')}<br><small style="color:#8a8078">Rennen werden noch freigeschaltet.</small>` : '';
+}
+function cupWechsel(d) {
+  if (!lobbyOffen()) return;
+  const n = Math.min(3, sbCups().length) || 1;
+  cupWahl = (cupWahl + d + n) % n;
+  try { localStorage.setItem('funracer-cup', String(cupWahl)); } catch (e) {}
+  sound('item'); cupsZeigen();
+}
+$('#cupWahl').addEventListener('click', e => { const b = e.target.closest('[data-cupwahl]'); if (b) { cupWahl = +b.dataset.cupwahl - 1; cupWechsel(1); } });
+
+// ================= Lobby: Chat =================
+let chatLetzte = 0, chatZeilen = [];
+function chatZeigen(neu) {
+  const box = $('#chatVerlauf'), unten = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  for (const m of neu) { if (m.id > chatLetzte) { chatZeilen.push(m); chatLetzte = m.id; } }
+  chatZeilen = chatZeilen.slice(-100);
+  if (!chatZeilen.length) { box.innerHTML = '<p class="leer">Noch keine Nachrichten – schreib was!</p>'; return; }
+  box.innerHTML = chatZeilen.map(m => `<p class="m ${m.name === spielerName ? 'ich' : ''}"><time>${new Date(m.zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time><b>${esc(m.name)}:</b> ${esc(m.text)}</p>`).join('');
+  if (unten || neu.length) box.scrollTop = box.scrollHeight;
+}
+$('#chatForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const feld = $('#chatText'), text = feld.value.trim();
+  if (!text) return;
+  if (!serverDa || !spielerName) { sage('Chatten geht nur auf dem Server mit Anmeldung.', 3); return; }
+  feld.value = '';
+  try { const j = await api('chat', { text, seit: chatLetzte }); chatZeigen(j.chat || []); }
+  catch (err) { feld.value = text; sage(err.message, 3); }
+});
+
 // ================= Lobby: wer ist online =================
 let lobbyTimer = null;
 async function lobbyAktualisieren() {
@@ -2669,10 +2761,14 @@ async function lobbyAktualisieren() {
     $('#lobbyZahl').textContent = '';
     liste.innerHTML = `<li class="ich">${esc(spielerName || 'Gast')}</li><li class="leer" style="list-style:none">Gastmodus – kein Server, andere Spieler erscheinen erst online.</li>`;
     liste.lastElementChild.style.setProperty('--x', '0');
+    $('#chatVerlauf').innerHTML = '<p class="leer">Der Chat läuft auf dem Server – im Gastmodus ist er aus.</p>';
+    $('#chatText').disabled = true;
     return;
   }
+  $('#chatText').disabled = false;
   try {
-    const j = await api('lobby', {});
+    const j = await api('lobby', { seit: chatLetzte });
+    chatZeigen(j.chat || []);
     const namen = j.online || [];
     $('#lobbyZahl').textContent = namen.length + ' online';
     liste.innerHTML = namen.map(n => `<li class="${n === spielerName ? 'ich' : ''}">${esc(n)}</li>`).join('');
@@ -2683,7 +2779,7 @@ function lobbySchritt() {
   $('#zahnrad').classList.toggle('hide', !(istAdmin() && zustand === 'titel' && !lobbyOffen()));
   if (!istAdmin() && !$('#einst').classList.contains('hide')) schliesseEinst();
   const zeigen = lobbyOffen() && angemeldet();
-  if (zeigen && !lobbyTimer) { lobbyAktualisieren(); lobbyTimer = setInterval(lobbyAktualisieren, 5000); }
+  if (zeigen && !lobbyTimer) { cupsZeigen(); lobbyAktualisieren(); lobbyTimer = setInterval(lobbyAktualisieren, 2000); }
   if (!zeigen && lobbyTimer) { clearInterval(lobbyTimer); lobbyTimer = null; }
 }
 setInterval(lobbySchritt, 500);
@@ -4026,8 +4122,8 @@ async function tfStart() {
   TF.karts = [];
   for (let n = 0; n <= anzahlGegner; n++) {
     const spieler = n === anzahlGegner;                      // du startest hinten
-    const reihe = Math.floor(n / 3), spalte = n % 3 - 1;
-    const x = st.x - fx * (4 + reihe * 5) + fz * spalte * 6, z = st.z - fz * (4 + reihe * 5) - fx * spalte * 6;
+    const { quer, zurueck } = startPlatz(n);
+    const x = st.x - fx * zurueck + fz * quer, z = st.z - fz * zurueck - fx * quer;
     const farbe = spieler ? (C.kartFarbe || KART_FARBEN[0]) : KART_FARBEN[(n + 1) % KART_FARBEN.length];
     const mod = spieler && vorlage ? glbKart(vorlage, fahrerWahl) : baueKart(farbe);
     mod.g.rotation.order = 'YXZ';
@@ -4302,6 +4398,9 @@ function propellerModell() {
 // C.strecken gespeichert; Cups in C.cups. Eigene Texturen/GLBs liegen in der Bibliothek.
 const SB_BREITE = 26;   // wie Mario Kart 8: gut 12–14 Kartbreiten, Platz zum Überholen und Driften
 const SB_BREITE_ALT = 14, SB_BREITE_STD = SB_BREITE;
+// Startaufstellung: 3 nebeneinander, Reihen versetzt nach hinten – Editor-Markierungen und Testfahrt nutzen dieselben Plätze
+const START_ANZAHL = 8;
+const startPlatz = n => ({ quer: (n % 3 - 1) * 6, zurueck: 4 + Math.floor(n / 3) * 5 });
 const SB_PALETTE = [
   ['pfad', 'Straße ziehen'], ['gerade', 'Gerade'], ['kurve', 'Kurve'], ['start', 'Start / Ziel'], ['turbo', 'Turbo-Feld'], ['itemreihe', 'Item-Kisten (Reihe)'], ['itemkiste', 'Item-Kiste (einzeln)'],
   ['huegel', 'Hügel / Gelände'], ['see', 'See'], ['block', 'Block'], ['kegel', 'Pylone'], ['reifen', 'Reifenstapel'], ['boden', 'Bodenplatte'], ['wand', 'Wand ziehen']
@@ -4316,7 +4415,18 @@ function sbStrecken() {
   }
   return C.strecken;
 }
-function sbCups() { if (!Array.isArray(C.cups)) C.cups = [{ id: 'flower', name: 'Flower Cup', strecken: [] }]; return C.cups; }
+const CUP_STD = [{ id: 'c1', name: 'Bronze-Cup' }, { id: 'c2', name: 'Silber-Cup' }, { id: 'c3', name: 'Gold-Cup' }];
+const CUP_STRECKEN = 3;   // Strecken pro Cup, nacheinander gefahren, je 3 Runden
+function sbCups() {
+  if (!Array.isArray(C.cups)) C.cups = [];
+  if (!C.cups3) {   // auf drei Cups bringen (alter Standard „Flower Cup“ wird zum Bronze-Cup)
+    C.cups3 = true;
+    for (const c of C.cups) if (c.id === 'flower' && c.name === 'Flower Cup') c.name = 'Bronze-Cup';
+    for (const st of CUP_STD) if (C.cups.length < 3 && !C.cups.some(c => c.id === st.id || c.name === st.name)) C.cups.push({ ...st, strecken: [] });
+  }
+  for (const c of C.cups) if (!Array.isArray(c.strecken)) c.strecken = [];
+  return C.cups;
+}
 function sbBib() { if (!C.bibliothek) C.bibliothek = { texturen: [], modelle: [] }; return C.bibliothek; }
 const sbId = p => p + Date.now().toString(36) + Math.floor(Math.random() * 1e5).toString(36);
 function sbNeueStrecke() {
@@ -4503,6 +4613,15 @@ function sbBaue(o, strecke) {
       const ban = leinwand(512, 64, (c, w, h) => { c.fillStyle = '#e8322b'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'bold 44px Rubik, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('START · ZIEL', w / 2, h / 2 + 2); });
       const bm = new THREE.MeshStandardMaterial({ map: ban });
       koerper(new THREE.BoxGeometry(SB_BREITE + 4, 1.8, 0.5), [stahl, stahl, stahl, stahl, bm, bm], 0, 7.6, 0);
+      // Startplätze hinter der Linie: weiße Klammer vor jedem Kart und die Startnummer
+      const weiss = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -3 });
+      for (let n = 0; n < START_ANZAHL; n++) {
+        const { quer, zurueck } = startPlatz(n), vorn = -zurueck + 1.8;
+        flach(2.8, 0.32, weiss, quer, 0.21, vorn);
+        for (const sx of [-1, 1]) flach(0.3, 1.8, weiss, quer + sx * 1.25, 0.21, vorn - 0.9);
+        const nr = leinwand(64, 64, (c, w, h) => { c.fillStyle = '#f4f4f4'; c.font = 'bold 52px Rubik, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n + 1), w / 2, h / 2 + 3); });
+        flach(1.1, 1.1, new THREE.MeshStandardMaterial({ map: nr, transparent: true, polygonOffset: true, polygonOffsetFactor: -3 }), quer, 0.21, vorn + 1.0).rotation.z = Math.PI;
+      }
       break;
     }
     case 'pfad': {
@@ -5211,7 +5330,10 @@ function sbPanel(tab) {
     h += `<div class="sbKnoepfe"><button data-akt="kopie">Kopieren</button><button data-akt="loeschen" class="rot">Löschen</button></div>`;
     p.innerHTML = h;
   } else if (tab === 'strecke') {
+    const imCup = sbCups().findIndex(c => c.strecken.includes(s.id)), cupDa = imCup >= 0 ? sbCups()[imCup] : null;
     p.innerHTML = `<h4>Strecke</h4>${sbFeld('Name', `<input data-s="name" value="${esc(s.name)}" maxlength="40">`)}
+      <div class="sbZeile">${sbFeld('Cup', `<select data-streckecup><option value="">– keinem Cup –</option>${sbCups().map((c, i) => `<option value="${i}" ${i === imCup ? 'selected' : ''} ${i !== imCup && c.strecken.length >= CUP_STRECKEN ? 'disabled' : ''}>${esc(c.name)} (${c.strecken.length}/${CUP_STRECKEN})</option>`).join('')}</select>`)}
+      ${cupDa ? sbFeld('Reihenfolge im Cup', `<select data-streckepos>${cupDa.strecken.map((_, n) => `<option value="${n}" ${cupDa.strecken[n] === s.id ? 'selected' : ''}>${n + 1}. Strecke</option>`).join('')}</select>`) : ''}</div>
       ${sbFeld('Umgebung', `<select data-s="umgebung"><option value="draussen">Draußen</option><option value="raum" ${s.umgebung === 'raum' ? 'selected' : ''}>In einem Raum</option></select>`)}
       ${s.umgebung === 'raum' ? sbFeld('Wandhöhe / Deckenhöhe (m)', `<input type="number" step="0.5" data-s="wandHoehe" value="${esc(s.wandHoehe || 4)}">`) + `<label class="sbFeld sbCheck"><input type="checkbox" data-s="decke" ${s.decke ? 'checked' : ''}> Decke im Spiel anzeigen</label>` : sbFeld('Himmel (Panorama-Bild, z. B. Sonnenaufgang)', sbTexWahl('data-s="himmel"', s.himmel, '– blauer Himmel –'))}
       ${sbFeld('Boden-Textur', sbTexWahl('data-s="boden"', s.boden, '– nur Farbe –'))}
@@ -5238,7 +5360,7 @@ function sbPanel(tab) {
       <p class="sbLeer">Unterwasser-Strecken: einen See setzen und die Straße hindurchziehen – das Kart verwandelt sich von selbst.</p>`;
     p.querySelectorAll('[data-itembild]').forEach(img => itemBild(spielItems()[+img.dataset.itembild]).then(url => { img.src = url; }));
   } else if (tab === 'cups') {
-    p.innerHTML = `<h4>Cups</h4><p class="sbLeer">Lege fest, welche Strecken zu welchem Cup gehören – in dieser Reihenfolge werden sie später gefahren.</p>` +
+    p.innerHTML = `<h4>Cups</h4><p class="sbLeer">Lege fest, welche Strecken zu welchem Cup gehören (höchstens 3) – in dieser Reihenfolge werden sie später gefahren, je 3 Runden. Einfacher geht es im Reiter „Strecke“.</p>` +
       sbCups().map((c, i) => `<div class="sbCup"><div class="sbZeile"><input data-cupname="${i}" value="${esc(c.name)}" maxlength="30"><button data-cupweg="${i}" title="Cup löschen">✕</button></div>
         ${sbStrecken().map(st => `<label class="sbCheck"><input type="checkbox" data-cup="${i}" data-strecke="${esc(st.id)}" ${c.strecken.includes(st.id) ? 'checked' : ''}> ${esc(st.name)}${c.strecken.includes(st.id) ? ` <small>(Nr. ${c.strecken.indexOf(st.id) + 1})</small>` : ''}</label>`).join('')}</div>`).join('') +
       `<button data-akt="cupneu">+ Cup hinzufügen</button>`;
@@ -5292,11 +5414,25 @@ $('#sbUi').addEventListener('change', async e => {
     if (el.dataset.glob === 'itemKisteGlb' || el.dataset.glob === 'kisteGroesse') for (const o of SB.strecke.objekte) if (o.typ === 'itemreihe' || o.typ === 'itemkiste') sbNeuBauen(o);
     return;
   }
+  if (el.dataset.streckecup != null) {
+    const id = SB.strecke.id;
+    for (const c of sbCups()) c.strecken = c.strecken.filter(x => x !== id);
+    if (el.value !== '') {
+      const c = sbCups()[+el.value];
+      if (c.strecken.length >= CUP_STRECKEN) sage(`${c.name} hat schon ${CUP_STRECKEN} Strecken.`, 3); else c.strecken.push(id);
+    }
+    sbSpeichern(); sbPanel('strecke'); return;
+  }
+  if (el.dataset.streckepos != null) {
+    const c = sbCups().find(x => x.strecken.includes(SB.strecke.id));
+    if (c) { c.strecken = c.strecken.filter(x => x !== SB.strecke.id); c.strecken.splice(+el.value, 0, SB.strecke.id); sbSpeichern(); sbPanel('strecke'); }
+    return;
+  }
   if (el.dataset.cupname != null) { sbCups()[+el.dataset.cupname].name = el.value.trim().slice(0, 30) || 'Cup'; sbSpeichern(); return; }
   if (el.dataset.cup != null) {
     const c = sbCups()[+el.dataset.cup], id = el.dataset.strecke;
     c.strecken = c.strecken.filter(x => x !== id);
-    if (el.checked) c.strecken.push(id);
+    if (el.checked) { if (c.strecken.length >= CUP_STRECKEN) sage(`Ein Cup hat höchstens ${CUP_STRECKEN} Strecken.`, 3); else c.strecken.push(id); }
     sbSpeichern(); sbPanel('cups'); return;
   }
 });
@@ -5363,6 +5499,7 @@ function zielPfad(key, name) {
   if (key.startsWith('raum:')) return 'assets/raeume/' + key.slice(5) + '.' + ext;
   if (key.startsWith('raum-musik:')) return 'assets/raeume/' + key.slice(11) + '-musik.' + ext;
   if (key.startsWith('platz:')) return 'assets/platz/' + key.slice(6) + '.' + ext;
+  if (key.startsWith('cup:')) return 'assets/cups/' + key.slice(4) + '.' + ext;
   if (key.startsWith('musik:')) return 'assets/musik-' + key.slice(6) + '.' + ext;
   if (key.startsWith('ton:')) return 'assets/toene/' + key.slice(4) + '.' + ext;
   return null;

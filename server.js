@@ -38,6 +38,13 @@ if (Object.keys(benutzer).length && !Object.values(benutzer).some(b => b.admin))
   console.log('Admin:', aeltester.name);
 }   // schlüssel (klein) -> { name, salt, hash, erstellt, letzterLogin }
 let sitzungen = lies(SITZUNG_DATEI, {});   // token -> { schluessel, ablauf }
+// Lobby-Chat: die letzten Nachrichten in data/chat.json (übersteht einen Neustart)
+const CHAT_DATEI = path.join(DATA, 'chat.json'), CHAT_MAX = 200;
+const chat = lies(CHAT_DATEI, []).filter(m => m && typeof m.id === 'number').slice(-CHAT_MAX);
+let chatNr = chat.length ? chat[chat.length - 1].id : 0, chatTimer = null;
+const chatSperre = new Map();
+function chatSpeichern() { if (!chatTimer) chatTimer = setTimeout(() => { chatTimer = null; schreibe(CHAT_DATEI, chat); }, 1000); }
+function chatSeit(seit) { const n = Number(seit) || 0; return chat.filter(m => m.id > n).slice(-50); }
 
 function hashe(passwort, salt) {
   return crypto.scryptSync(passwort, salt, 64, { N: 16384, r: 8, p: 1 }).toString('hex');
@@ -223,15 +230,32 @@ async function api(befehl, req, res) {
     }
     return antworte(res, 405, { fehler: 'Nicht erlaubt.' });
   }
+  if (befehl === 'chat' && req.method === 'POST') {
+    const sitz = sitzungAus(req);
+    if (!sitz || !benutzer[sitz.schluessel]) return antworte(res, 401, { fehler: 'Nicht angemeldet.' });
+    const { text, seit } = await koerper(req);
+    const t = String(text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
+    if (!t) return antworte(res, 400, { fehler: 'Leere Nachricht.' });
+    const zuletzt = chatSperre.get(sitz.schluessel) || 0;
+    if (Date.now() - zuletzt < 700) return antworte(res, 429, { fehler: 'Nicht so schnell 🙂' });
+    chatSperre.set(sitz.schluessel, Date.now());
+    chat.push({ id: ++chatNr, name: benutzer[sitz.schluessel].name, text: t, zeit: Date.now() });
+    if (chat.length > CHAT_MAX) chat.splice(0, chat.length - CHAT_MAX);
+    chatSpeichern();
+    online.set(sitz.schluessel, Date.now());
+    return antworte(res, 200, { chat: chatSeit(seit) });
+  }
   if (befehl === 'lobby' && req.method === 'POST') {
     // Lebenszeichen: wer sich in den letzten 15 Sekunden gemeldet hat, gilt als online
     const sitz = sitzungAus(req);
     if (!sitz) return antworte(res, 401, { fehler: 'Nicht angemeldet.' });
+    let seit = 0;
+    try { seit = (await koerper(req)).seit; } catch (e) {}
     online.set(sitz.schluessel, Date.now());
     const grenze = Date.now() - 15000;
     for (const [k, t] of online) if (t < grenze) online.delete(k);
     const namen = [...online.keys()].map(k => benutzer[k] && benutzer[k].name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'de'));
-    return antworte(res, 200, { online: namen });
+    return antworte(res, 200, { online: namen, chat: chatSeit(seit) });
   }
   if (befehl === 'abmelden' && req.method === 'POST') {
     const s = sitzungAus(req);
