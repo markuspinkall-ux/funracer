@@ -6917,7 +6917,8 @@ function sbHover(e) {
 const SB_HILFE = 'Teil unten wählen und in die Welt klicken · Rechte Maus: drehen · Mitte / Shift + Rechts: schieben · WASD, Mausrad: fahren, zoomen · Ziehen: verschieben (Fenster/Türen gleiten an der Wand) · Bild ↑↓: Höhe · Q / E, R: drehen · + / −: Größe · Entf: löschen · Strg+D: kopieren · Strg+Z / Y: zurück / vor';
 const sbRay = new THREE.Raycaster();
 function sbStrahl(e) { const r = canvas.getBoundingClientRect(); sbRay.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), SB.cam); }
-function sbBodenPunkt(e) { sbStrahl(e); return sbRay.ray.intersectPlane(new THREE.Plane(UP, 0), new THREE.Vector3()); }
+// Punkt unter der Maus auf dem sichtbaren Gelände (bei Hügeln und Tälern nicht mehr auf einer gedachten Ebene in Höhe 0)
+function sbBodenPunkt(e) { return sbGelaendePunkt(e); }
 function sbGelaendePunkt(e) {
   sbStrahl(e);
   const m = SB.scene.getObjectByName('gelaende');
@@ -7024,7 +7025,7 @@ function sbPfadVorschau(p) {
   let q = [sbRaster(p.x) - (o.x || 0), sbRaster(p.z) - (o.z || 0)], dock = false;
   if (P.length >= 3 && Math.hypot(q[0] - erster[0], q[1] - erster[1]) < 9) { q = erster; dock = true; }
   const pts = P.length > 1 ? P.slice(-3).concat([q]) : [P[0], q];
-  SB.vorschauWand = sbPfadBand(dock ? P.concat([q]) : pts, false, o.breite || SB_BREITE, sbStandard(), '');
+  SB.vorschauWand = sbPfadBand(dock ? P.concat([q]) : pts, false, o.breite || SB_BREITE, sbStandard(), '', (x, z) => sbHoehe(SB.strecke, x + (o.x || 0), z + (o.z || 0)) + 0.05);
   SB.vorschauWand.traverse(m => { if (m.material) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.55; if (dock) m.material.color.set(0x7dff9a); } });
   SB.vorschauWand.position.set(o.x || 0, 0, o.z || 0);
   SB.scene.add(SB.vorschauWand);
