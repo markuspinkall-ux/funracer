@@ -82,7 +82,7 @@ body{background:#000}
 #login .link{background:none;border:0;color:#ffb4ad;text-decoration:underline;padding:2px;min-height:0;display:inline;font-size:13px}
 #login .offline{border-top:1px solid #ffffff14;padding-top:6px;color:#a59c92;font-size:12px;text-align:center}
 #login .offline button{min-height:30px;padding:4px 12px;font-size:13px;margin-top:6px!important}
-#spieler{position:fixed;top:14px;left:14px;z-index:3;display:flex;gap:10px;align-items:center;background:#000a;border:1px solid var(--line);border-radius:10px;padding:6px 8px 6px 14px;font-size:15px}
+#spieler{position:fixed;top:104px;left:14px;z-index:3;display:flex;gap:10px;align-items:center;background:#000a;border:1px solid var(--line);border-radius:10px;padding:6px 8px 6px 14px;font-size:15px}
 #spieler button{min-height:36px;padding:6px 12px;font-size:14px}
 </style>
 <div id="login" class="ov hide">
@@ -122,7 +122,30 @@ body{background:#000}
 #editor .knoepfe button{min-height:38px;padding:6px 12px;font-size:14px}
 #editor .knoepfe .los{background:var(--acc);border-color:#ff8a80;flex:1;justify-content:center}
 #charBtn{position:fixed;top:14px;right:190px;z-index:7;padding:8px 14px}
-#tonBtn{position:fixed;top:66px;right:14px;z-index:7;padding:6px 12px;min-height:40px;font-size:18px}
+#tonBtn{display:none!important}
+#radio{position:fixed;top:14px;left:14px;z-index:7;display:flex;align-items:center;gap:10px;width:min(340px,calc(100vw - 28px));padding:8px 12px 8px 8px;border-radius:16px;background:linear-gradient(135deg,#1d1427f2,#0d0b10f2);border:1px solid #ffffff24;box-shadow:0 8px 28px #0009;font-family:Rubik,system-ui,sans-serif;color:var(--ink)}
+#radio .rBild{flex:none;width:68px;height:68px;border-radius:12px;background:linear-gradient(135deg,#ff2e7e,#7a2bff) center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:36px;box-shadow:inset 0 0 0 1px #ffffff33}
+#radio .rBild.eigen span{display:none}
+#radio .rMitte{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+#radio .rSender{display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px;letter-spacing:.03em;min-width:0}
+#radio #rSender{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#radio .rLive{flex:none;font-size:10px;background:#ff3b30;color:#fff;border-radius:4px;padding:1px 5px;letter-spacing:.06em}
+#radio:not(.spielt) .rLive{background:#555}
+#radio .rEq{flex:none;display:flex;align-items:flex-end;gap:2px;height:16px;margin-left:auto}
+#radio .rEq i{display:block;width:3px;height:3px;background:#ffd23f;border-radius:2px}
+#radio.spielt .rEq i{animation:rEq .8s ease-in-out infinite alternate}
+#radio.spielt .rEq i:nth-child(2){animation-delay:-.25s}#radio.spielt .rEq i:nth-child(3){animation-delay:-.5s}#radio.spielt .rEq i:nth-child(4){animation-delay:-.65s}
+@keyframes rEq{0%{height:3px}100%{height:15px}}
+#radio .rTitel{font-size:12.5px;color:#cfc6bb;white-space:nowrap;overflow:hidden}
+#radio .rTitel span{display:inline-block}
+#radio .rTitel.lauf span{animation:rLauf 11s linear infinite}
+@keyframes rLauf{0%,12%{transform:translateX(0)}88%,100%{transform:translateX(calc(-100% + 200px))}}
+#radio .rKnoepfe{display:flex;align-items:center;gap:4px}
+#radio .rKnoepfe button{min-height:30px;min-width:32px;padding:2px 6px;font-size:14px;border-radius:8px;justify-content:center}
+#radio #rPlay{background:var(--acc);border-color:#ff8a80;min-width:40px}
+#radio .rKnoepfe button:disabled{opacity:.35}
+#radio .rLautIcon{font-size:14px;margin-left:4px}
+#radio input[type=range]{flex:1;min-width:40px;accent-color:var(--acc)}
 </style>
 <div id="editor" class="hide" aria-label="Charakter-Editor">
   <h2>Dein Charakter</h2>
@@ -141,6 +164,14 @@ body{background:#000}
 </div>
 <button id="charBtn" class="hide">Charakter</button>
 <button id="tonBtn" title="Ton an/aus (M)" aria-label="Ton an/aus">🔊</button>
+<div id="radio" class="hide" aria-label="Radio">
+  <div class="rBild" id="rBild"><span>📻</span></div>
+  <div class="rMitte">
+    <div class="rSender"><span id="rSender">Radio</span><b class="rLive">LIVE</b><span class="rEq"><i></i><i></i><i></i><i></i></span></div>
+    <div class="rTitel"><span id="rTitel">…</span></div>
+    <div class="rKnoepfe"><button id="rZurueck" title="Voriges Lied" aria-label="Voriges Lied">⏮</button><button id="rPlay" title="Pause" aria-label="Abspielen oder Pause">⏸</button><button id="rWeiter" title="Nächstes Lied" aria-label="Nächstes Lied">⏭</button><span class="rLautIcon" aria-hidden="true">🔉</span><input id="rLaut" type="range" min="0" max="1" step="0.05" title="Lautstärke" aria-label="Lautstärke"></div>
+  </div>
+</div>
 <style>
 #rennHud{position:fixed;inset:0;pointer-events:none;z-index:3;font-family:Rubik,system-ui,sans-serif;text-shadow:0 2px 0 #000,0 0 8px #000}
 #rennHud .platz{position:fixed;left:24px;top:14px;font-size:clamp(44px,7vw,84px);font-weight:700;color:#ffe066;line-height:1}
@@ -249,9 +280,21 @@ body{background:#000}
 #sbOben select{font:inherit;font-size:15px;color:var(--ink);background:#0f0d11;border:1px solid #3a3240;border-radius:8px;padding:6px 8px;min-height:38px;max-width:220px}
 #sbOben button,#sbUi button{min-height:36px;padding:5px 12px;font-size:14px}
 #sbOben .platz{flex:1}
-#sbPalette{position:fixed;top:72px;left:10px;bottom:46px;width:150px;overflow:auto;display:flex;flex-direction:column;gap:6px;background:#0d0b10e6;border:1px solid #ffffff1f;border-radius:12px;padding:8px}
-#sbPalette button{justify-content:flex-start;text-align:left}
-#sbPalette button.an,#sbUi .sbWahl button.an,#sbTabs button.an{background:var(--acc);border-color:#ff8a80}
+#sbPalette{position:fixed;left:10px;right:calc(min(300px,40vw) + 20px);bottom:52px;max-height:46vh;overflow:hidden;display:flex;flex-direction:column;gap:8px;background:#0d0b10eb;border:1px solid #ffffff1f;border-radius:14px;padding:8px 8px 6px;box-shadow:0 8px 30px #0008}
+#sbUi .sbKats{display:flex;gap:6px;flex-wrap:wrap}
+#sbUi .sbKats button{min-height:32px;padding:4px 12px;font-size:13px;border-radius:999px}
+#sbUi .sbKats button.an{background:var(--acc);border-color:#ff8a80}
+#sbUi .sbKacheln{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 6px;scrollbar-width:thin}
+#sbUi .sbKachel{flex:none;width:108px;min-height:0;padding:6px 6px 7px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;border-radius:12px;background:#ffffff0c;transition:transform .12s,background .12s}
+#sbUi .sbKachel:hover{transform:translateY(-3px);background:#ffffff1c}
+#sbUi .sbKachel .bild{width:96px;height:72px;border-radius:9px;background:radial-gradient(circle at 50% 40%,#ffffff22,#ffffff06) center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:36px}
+#sbUi .sbKachel .name{font-size:12px;line-height:1.2;text-align:center;white-space:normal}
+#sbUi .sbKachel.an{background:var(--acc);border-color:#ff8a80}
+.sbTeil{display:flex;flex-direction:column;gap:4px;border:1px solid #ffffff14;border-radius:10px;padding:6px 8px;font-size:13px}
+.sbTeilWahl{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;align-items:center}
+.sbTeilWahl input[type=color]{width:44px;height:32px;padding:2px;border:1px solid #3a3240;border-radius:8px;background:none}
+.sbTeilWahl select{font:inherit;font-size:14px;color:var(--ink);background:#0f0d11;border:1px solid #3a3240;border-radius:8px;padding:4px 6px;min-height:32px;width:100%}
+#sbUi .sbWahl button.an,#sbUi .sbWahl button.an,#sbTabs button.an{background:var(--acc);border-color:#ff8a80}
 .sbTrenner{color:#a59c92;font-size:12px;margin:6px 2px 0}
 #sbSeite{position:fixed;top:72px;right:10px;bottom:46px;width:min(300px,40vw);display:flex;flex-direction:column;background:#0d0b10e6;border:1px solid #ffffff1f;border-radius:12px;overflow:hidden}
 #sbTabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid #ffffff14;flex-wrap:wrap}
@@ -272,7 +315,7 @@ body{background:#000}
 .sbListe{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .sbListe li{display:flex;gap:6px;align-items:center}
 .sbCup{border:1px solid #ffffff1a;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}
-#leistung{position:fixed;left:170px;top:72px;z-index:5;display:flex;flex-direction:column;gap:3px;padding:7px 10px;border-radius:10px;background:#0d0b10e6;border:1px solid #ffffff1f;font:12.5px Rubik,system-ui,sans-serif;color:#e8e2da;cursor:pointer;user-select:none;min-width:168px;font-variant-numeric:tabular-nums}
+#leistung{position:fixed;left:10px;top:72px;z-index:5;display:flex;flex-direction:column;gap:3px;padding:7px 10px;border-radius:10px;background:#0d0b10e6;border:1px solid #ffffff1f;font:12.5px Rubik,system-ui,sans-serif;color:#e8e2da;cursor:pointer;user-select:none;min-width:168px;font-variant-numeric:tabular-nums}
 #leistung.tf{left:20px;top:56px}
 #leistung .lz{display:flex;align-items:center;gap:7px;justify-content:space-between}
 #leistung .lz span{color:#a59c92}
@@ -283,7 +326,7 @@ body{background:#000}
 #leistung .lkopf{font-weight:700;font-size:13px;display:flex;align-items:center;gap:7px}
 #leistung .lmehr{color:#a59c92;font-size:11.5px;line-height:1.35;max-width:220px}
 #leistung.klein .lz,#leistung.klein .lmehr{display:none}
-#sbHinweis{position:fixed;left:10px;right:10px;bottom:10px;background:#0d0b10cc;border-radius:10px;padding:6px 10px;color:#cfc6bb;font-size:12.5px;text-align:center}
+#sbHinweis{position:fixed;left:10px;right:calc(min(300px,40vw) + 20px);bottom:10px;background:#0d0b10cc;border-radius:10px;padding:6px 10px;color:#cfc6bb;font-size:12.5px;text-align:center}
 </style>
 <div id="sbUi" class="hide" aria-label="Strecken-Editor">
   <div id="sbOben"><b>Strecken-Editor</b><select id="sbStrecke" aria-label="Strecke wählen"></select><button id="sbNeu" title="Neue Strecke anlegen">+ Neu</button><button id="sbLoeschen" class="rot" title="Diese Strecke ganz löschen">Löschen</button><button id="sbZurueck" title="Einen Schritt zurück (Strg+Z)" aria-label="Zurück">↶</button><button id="sbVor" title="Schritt wiederholen (Strg+Y)" aria-label="Vor">↷</button><button id="sbReset" class="rot" title="Alle Teile und das Gelände dieser Strecke entfernen">Zurücksetzen</button><span class="platz"></span><select id="tfGegner" title="Gegner zum Rempeln – sie fahren die gezogene Straße ab" aria-label="Gegner bei der Testfahrt"><option value="0">ohne Gegner</option><option value="3" selected>3 Gegner</option><option value="5">5 Gegner</option></select><select id="tfHilfe" title="Fahrhilfe wie bei Mario Kart: hält dich sanft auf der Strecke" aria-label="Fahrhilfe"><option value="leicht">Fahrhilfe: leicht</option><option value="aus">Fahrhilfe: aus</option></select><button id="tfLos" title="Strecke selbst abfahren">▶ Testfahrt</button><button id="sbZu">Schließen</button></div>
@@ -401,6 +444,8 @@ body{background:#000}
       <p class="hinweis">Alles, was du hier einstellst, merkt sich dieser Browser automatisch. Für immer und überall: „Spielpaket herunterladen“ packt das komplette Spiel mit deinen Dateien und allen Einstellungen (Grafiken, Musik, Fahrer, Strecken, Items) in eine ZIP. Entpackt auf deinem Server ist dort alles fest drin – für dich und jeden Spieler. „Spielpaket laden“ holt eine solche ZIP in einen anderen Browser zurück.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button id="paketHer">Spielpaket herunterladen (ZIP)</button><label class="btn">Spielpaket laden<input id="paketLaden" type="file" accept=".zip,application/zip" style="display:none"></label></div>
       <p class="hinweis" id="paketStatus"></p>
+      <h3>Radio</h3>
+      <div id="radioEinst"></div>
       <h3>Dateien</h3>
       <div id="slots"></div>
       <div id="sbEinstieg" class="hide"><h3>Streckenbau (nur für dich)</h3><p class="hinweis">Sandbox zum Bauen der Strecken: Straßen ziehen, Hügel und Seen formen, Wände, Hindernisse und eigene Modelle setzen, Strecken in Cups einteilen. Alles wird mit dem Spielpaket exportiert.</p><button id="sbOeffnen">Strecken-Editor öffnen</button></div>
@@ -426,6 +471,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 {
 const $ = s => document.querySelector(s);
 const deg = THREE.MathUtils.degToRad;
@@ -784,7 +830,9 @@ const musik = new Audio(); musik.loop = true;
 // Musiklautstärke = Grundlautstärke des Spiels × eigener Regler des Spielers (Spieler-Einstellungen)
 let meineMusik = 0.5;
 try { const v = parseFloat(localStorage.getItem('funracer-musik')); if (isFinite(v)) meineMusik = Math.min(1, Math.max(0, v)); } catch (e) {}
-const musikLaut = () => Math.min(1, (C.musik ?? 0.15) * meineMusik * 2);
+let radioPause = false;
+try { radioPause = localStorage.getItem('funracer-radio-pause') === '1'; } catch (e) {}
+const musikLaut = () => radioPause ? 0 : Math.min(1, (C.musik ?? 0.15) * meineMusik * 2);
 function musikLautSetzen() { musik.volume = musikLaut(); if (SYN.gain && ac) SYN.gain.gain.setTargetAtTime(musikLaut() * 0.9, ac.currentTime, 0.05); }
 const donner = new Audio();
 let musikQuelle = '';
@@ -804,39 +852,170 @@ async function setzeMusik(key, pfade, ersatz) {
   synthMusik('');
   const url = URL.createObjectURL(blob);
   musikQuelle = key;
-  const start = () => { musik.src = url; musik.volume = 0; musik.play().catch(() => {}); tween(1.2, k => musik.volume = musikLaut() * k); };
+  const start = () => { musik.src = url; musik.volume = 0; if (!radioPause) musik.play().catch(() => {}); tween(1.2, k => musik.volume = musikLaut() * k); radioAnzeigen(); };
   if (!musik.paused && musik.src) tween(0.8, k => musik.volume = musikLaut() * (1 - k), start); else start();
 }
-// Mehrere Lieder im Startbildschirm: gemischt, eins nach dem anderen
-const playlist = { lieder: [], pos: 0 };
+// Radio im Startbildschirm: die Lieder aus den Einstellungen (sonst die alte Startmusik), eins nach dem anderen.
+// Jedes Lied wird erst geladen, wenn es dran ist – so lädt niemand alle Lieder auf einmal herunter.
+const playlist = { lieder: [], pos: 0, nr: 0, url: '' };
 async function startePlaylist(ersatz) {
-  const gefunden = [];
-  for (let i = 1; i <= MENUE_LIEDER; i++) {
-    const key = i === 1 ? 'musik' : 'musik:' + i;
-    const blob = await datei(key, i === 1 ? ['assets/musik.mp3', 'assets/musik.ogg'] : []);
-    if (blob) gefunden.push(blob);
+  const radio = radioLieder();
+  let liste = radio;
+  if (!liste.length) {
+    liste = [];
+    for (let i = 1; i <= MENUE_LIEDER; i++) {
+      const key = i === 1 ? 'musik' : 'musik:' + i, pfade = i === 1 ? ['assets/musik.mp3', 'assets/musik.ogg'] : [];
+      if ((await dbGet(key)) || (C.dateien && C.dateien[key]) || (i === 1 && await datei(key, pfade))) liste.push({ key, name: 'Startmusik ' + i, pfade });
+    }
   }
   musikQuelle = 'musik';
-  if (!gefunden.length) {
+  if (!liste.length) {
     playlist.lieder = [];
     if (!musik.paused) tween(0.8, k => musik.volume = musikLaut() * (1 - k), () => musik.pause());
     synthMusik(ersatz === undefined ? 'titel' : ersatz || '');
+    radioAnzeigen();
     return;
   }
   synthMusik('');
-  for (let i = gefunden.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [gefunden[i], gefunden[j]] = [gefunden[j], gefunden[i]]; }
-  playlist.lieder = gefunden.map(b => URL.createObjectURL(b)); playlist.pos = 0;
-  musik.loop = playlist.lieder.length === 1;
-  spieleLied(playlist.lieder[0]);
+  liste = liste.slice();
+  if (!radio.length || radioDaten().zufall !== false) for (let i = liste.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [liste[i], liste[j]] = [liste[j], liste[i]]; }
+  playlist.lieder = liste; playlist.pos = 0;
+  musik.loop = liste.length === 1;
+  spielePos();
+}
+async function spielePos(versuche = 0) {
+  const l = playlist.lieder[playlist.pos];
+  if (!l) return;
+  const nr = ++playlist.nr;
+  const blob = await datei(l.key, l.pfade || []);
+  if (nr !== playlist.nr || musikQuelle !== 'musik') return;
+  if (!blob) {   // Lied fehlt: das nächste nehmen
+    if (versuche < playlist.lieder.length) { playlist.pos = (playlist.pos + 1) % playlist.lieder.length; spielePos(versuche + 1); }
+    return;
+  }
+  const alt = playlist.url;
+  playlist.url = URL.createObjectURL(blob);
+  spieleLied(playlist.url);
+  if (alt) setTimeout(() => URL.revokeObjectURL(alt), 3000);
+  radioAnzeigen();
 }
 function spieleLied(url) {
-  const start = () => { musik.src = url; musik.volume = 0; musik.play().catch(() => {}); tween(1.2, k => musik.volume = musikLaut() * k); };
+  const start = () => { musik.src = url; musik.volume = 0; if (!radioPause) musik.play().catch(() => {}); tween(1.2, k => musik.volume = musikLaut() * k); radioAnzeigen(); };
   if (!musik.paused && musik.src) tween(0.8, k => musik.volume = musikLaut() * (1 - k), start); else start();
 }
 musik.addEventListener('ended', () => {
   if (musikQuelle !== 'musik' || playlist.lieder.length < 2) return;
   playlist.pos = (playlist.pos + 1) % playlist.lieder.length;
-  musik.src = playlist.lieder[playlist.pos]; musik.volume = musikLaut(); musik.play().catch(() => {});
+  spielePos();
+});
+
+// ================= Radio (oben links, ersetzt den alten Musik-Knopf) =================
+function radioDaten() {
+  if (!C.radio) C.radio = { name: 'MEDDL FM', lieder: [], zufall: true };
+  if (!Array.isArray(C.radio.lieder)) C.radio.lieder = [];
+  return C.radio;
+}
+function radioLieder() { return radioDaten().lieder.map(l => ({ key: 'radio:' + l.id, name: l.name })); }
+function radioTitel() {
+  if (radioPause) return 'Pause – zum Weiterhören ▶ drücken';
+  if (stumm) return 'Ton ist aus (M)';
+  if (musikQuelle === 'musik') { const l = playlist.lieder[playlist.pos]; return l ? l.name : (SYN.art || SYN.wunsch ? 'Eingebaute Melodie' : '…'); }
+  if (SYN.art || SYN.wunsch) return 'Eingebaute Melodie';
+  if (musikQuelle === 'lobbymusik') return 'Lobby-Musik';
+  if (musikQuelle === 'rennmusik') return 'Rennmusik';
+  if (musikQuelle.startsWith('raum-musik')) return 'Raum-Atmosphäre';
+  return '…';
+}
+function radioAnzeigen() {
+  const el = $('#radio');
+  if (!el || !C) return;
+  $('#rSender').textContent = radioDaten().name || 'Radio';
+  const t = radioTitel(), ti = $('#rTitel');
+  if (ti.textContent !== t) { ti.textContent = t; ti.parentElement.classList.toggle('lauf', t.length > 28); }
+  $('#rPlay').textContent = radioPause ? '▶' : '⏸';
+  $('#rPlay').title = radioPause ? 'Abspielen' : 'Pause';
+  const mehr = musikQuelle === 'musik' && playlist.lieder.length > 1 && !radioPause;
+  $('#rWeiter').disabled = $('#rZurueck').disabled = !mehr;
+  el.classList.toggle('spielt', !radioPause && !stumm);
+  if (document.activeElement !== $('#rLaut')) $('#rLaut').value = meineMusik;
+}
+function radioPauseSetzen(an) {
+  radioPause = an;
+  try { localStorage.setItem('funracer-radio-pause', an ? '1' : '0'); } catch (e) {}
+  if (an) musik.pause();
+  else if (musik.src && musikQuelle) musik.play().catch(() => {});
+  else { musikQuelle = ''; musikFuerZustand(); }
+  musikLautSetzen(); radioAnzeigen();
+}
+function radioSpringen(d) {
+  if (musikQuelle !== 'musik' || playlist.lieder.length < 2) return;
+  playlist.pos = (playlist.pos + d + playlist.lieder.length) % playlist.lieder.length;
+  spielePos();
+}
+async function radioBildLaden() {
+  const b = await datei('radioBild', []), el = $('#rBild');
+  if (el._url) URL.revokeObjectURL(el._url);
+  el._url = b ? URL.createObjectURL(b) : '';
+  el.style.backgroundImage = b ? `url(${el._url})` : '';
+  el.classList.toggle('eigen', !!b);
+}
+let radioZuletzt = null;
+function radioSichtbar() {
+  const an = zustand === 'titel' || zustand === 'spiel';
+  if (an !== radioZuletzt) {
+    radioZuletzt = an; $('#radio').classList.toggle('hide', !an);
+    if (an) { radioAnzeigen(); if (!radioSichtbar.bild) { radioSichtbar.bild = true; radioBildLaden(); } }
+  }
+}
+$('#rPlay').addEventListener('click', e => { e.stopPropagation(); radioPauseSetzen(!radioPause); });
+$('#rWeiter').addEventListener('click', e => { e.stopPropagation(); radioSpringen(1); });
+$('#rZurueck').addEventListener('click', e => { e.stopPropagation(); radioSpringen(-1); });
+$('#rLaut').addEventListener('input', e => {
+  meineMusik = +e.target.value;
+  try { localStorage.setItem('funracer-musik', meineMusik); } catch (x) {}
+  musikLautSetzen();
+  if (!$('#spEinst').classList.contains('hide')) spEinstAnzeigen();
+});
+for (const ev of ['pointerdown', 'keydown']) $('#radio').addEventListener(ev, e => e.stopPropagation());
+setInterval(() => { if (radioZuletzt) radioAnzeigen(); }, 1000);
+// Radio-Einstellungen (Admin): Sendername, mischen, Lieder hochladen, umbenennen, sortieren, entfernen
+function baueRadioEinst() {
+  const r = radioDaten(), el = $('#radioEinst');
+  if (!el) return;
+  el.innerHTML = `<p class="hinweis">Das Radio oben links spielt im Startbildschirm diese Lieder. Jeder Spieler kann pausieren, weiterschalten und die Lautstärke ändern. Die Grafik (Senderlogo) tauschst du unten bei „Dateien“ → „Radio: Grafik“.</p>
+    <label class="reihe">Sendername <input data-rname value="${esc(r.name || '')}" maxlength="30"></label>
+    <label class="reihe"><input type="checkbox" data-rzufall ${r.zufall !== false ? 'checked' : ''}> Lieder mischen (sonst der Reihe nach)</label>
+    <div class="rListe">${r.lieder.map((l, i) => `<div style="display:flex;gap:8px;align-items:center;margin:6px 0"><span style="width:24px">${i + 1}.</span><input data-rlied="${i}" value="${esc(l.name)}" maxlength="60" style="flex:1;min-width:0"><span style="display:flex;gap:6px"><button data-rhoch="${i}" ${i ? '' : 'disabled'} title="Nach oben">↑</button><button data-rweg="${i}" title="Entfernen">✕</button></span></div>`).join('') || '<p class="hinweis">Noch keine Lieder – solange läuft die alte Startmusik bzw. die eingebaute Melodie.</p>'}</div>
+    <label class="btn">+ Lieder hinzufügen (MP3, OGG …)<input type="file" accept="audio/*" multiple data-rneu hidden></label>`;
+}
+function radioNeuStarten() { if (musikQuelle === 'musik') { musikQuelle = ''; musikFuerZustand(); } radioAnzeigen(); }
+$('#radioEinst').addEventListener('change', async e => {
+  e.stopPropagation();
+  const el = e.target, r = radioDaten();
+  if (el.dataset.rname != null) { r.name = el.value.trim().slice(0, 30) || 'Radio'; speichere(); radioAnzeigen(); return; }
+  if (el.dataset.rzufall != null) { r.zufall = el.checked; speichere(); radioNeuStarten(); return; }
+  if (el.dataset.rlied != null) { const l = r.lieder[+el.dataset.rlied]; if (l) l.name = el.value.trim().slice(0, 60) || l.name; speichere(); radioAnzeigen(); return; }
+  if (el.dataset.rneu != null && el.files) {
+    for (const f of el.files) {
+      const id = 'l' + Date.now().toString(36) + Math.floor(Math.random() * 1e5).toString(36);
+      await dbSet('radio:' + id, { blob: f, name: f.name });
+      r.lieder.push({ id, name: f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').slice(0, 60) });
+    }
+    speichere(); baueRadioEinst(); radioNeuStarten();
+  }
+});
+$('#radioEinst').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  e.stopPropagation();
+  const r = radioDaten();
+  if (b.dataset.rhoch != null) { const i = +b.dataset.rhoch; if (i > 0) { [r.lieder[i - 1], r.lieder[i]] = [r.lieder[i], r.lieder[i - 1]]; speichere(); baueRadioEinst(); } }
+  else if (b.dataset.rweg != null) {
+    if (b.dataset.sicher !== '1') { b.dataset.sicher = '1'; b.textContent = 'Sicher?'; return; }
+    const [l] = r.lieder.splice(+b.dataset.rweg, 1);
+    if (l) dbSet('radio:' + l.id, null);
+    speichere(); baueRadioEinst(); radioNeuStarten();
+  }
 });
 
 // ---------- Eigene Töne (Knopf, Motor) oder eingebaute ----------
@@ -971,7 +1150,7 @@ function audioStart() {
 }
 function tonFreigeben() {
   audioStart();
-  if (musik.src && musik.paused && !SYN.art && !SYN.wunsch && (zustand === 'titel' || zustand === 'spiel')) musik.play().catch(() => {});
+  if (musik.src && musik.paused && !radioPause && !SYN.art && !SYN.wunsch && (zustand === 'titel' || zustand === 'spiel')) musik.play().catch(() => {});
   const v = $('#vid');
   if (zustand === 'intro' && v.muted && !stumm) { v.muted = false; }
 }
@@ -1499,11 +1678,13 @@ function schleife() {
   requestAnimationFrame(schleife);
   const dt = Math.min(uhr.getDelta(), 0.1);
   zeit += dt;
+  radioSichtbar();
   const p = pad();
   padKnoepfe(p);
   menueSteuern(p);
   tweensUpdate(dt);
   if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) $('#msg').style.opacity = 0; }
+  if (zustand === 'testfahrt' || zustand === 'baukasten') SB_LW.schritt(dt);
   if (zustand === 'testfahrt' && TF.aktiv) {
     tfSchritt(dt);
     renderer.render(SB.scene, TF.cam);
@@ -1839,8 +2020,9 @@ const SLOTS = [
   ...Array.from({ length: 8 }, (_, i) => ['platz:' + (i + 1), `Platzanzeige „${i + 1}.“ (Bild, PNG mit Transparenz)`, 'image/*']),
   ['lobbyHintergrund', 'Hintergrund Lobby-Fenster', 'image/*'],
   ...Array.from({ length: 3 }, (_, i) => ['cup:' + (i + 1), `Cup ${i + 1} – Grafik in der Lobby (Bild, am besten quadratisches PNG mit Transparenz)`, 'image/*']),
-  ['musik', 'Musik im Startbildschirm – Lied 1 (alle leer = eingebaute Melodie)', 'audio/*'],
-  ...Array.from({ length: MENUE_LIEDER - 1 }, (_, i) => ['musik:' + (i + 2), `Musik im Startbildschirm – Lied ${i + 2}`, 'audio/*']),
+  ['radioBild', 'Radio: Grafik / Senderlogo oben links (Bild, am besten quadratisch)', 'image/*'],
+  ['musik', 'Alte Startmusik – Lied 1 (läuft nur, solange das Radio keine Lieder hat)', 'audio/*'],
+  ...Array.from({ length: MENUE_LIEDER - 1 }, (_, i) => ['musik:' + (i + 2), `Alte Startmusik – Lied ${i + 2}`, 'audio/*']),
   ['lobbymusik', 'Musik in der Lobby (leer = Startmusik läuft weiter)', 'audio/*'],
   ['rennmusik', 'Musik bei Rennen und Testfahrt (leer = eingebaute Melodie)', 'audio/*'],
   ['ton:knopf', 'Knopf-Sound (Menü-Objekte und Knöpfe in der Lobby; leer = eingebauter Klick)', 'audio/*'],
@@ -1857,6 +2039,7 @@ async function baueEinst() {
   const zeilen = [];
   for (const s of SLOTS) zeilen.push(await slotZeile(...s));
   $('#slots').innerHTML = zeilen.join('');
+  baueRadioEinst();
   $('#sbEinstieg').classList.toggle('hide', !istAdmin());
   $('#patchBereich').classList.toggle('hide', !(serverDa && spielerAdmin));
   $('#einrichtBereich').classList.toggle('hide', !istAdmin() || serverDa);
@@ -2003,6 +2186,7 @@ $('#reset').addEventListener('click', e => {
   C = { ...structuredClone(STANDARD), ...behalten }; speichere(); location.reload();
 });
 async function anwenden(slot) {
+  if (slot === 'radioBild') { await radioBildLaden(); return; }
   if (slot === 'schildNeu' || slot === 'schildEinst') { const sd = SCHILDER.find(x => x.slot === slot); if (sd) await schildGrafik(sd); return; }
   if (slot === 'lobbyHintergrund') { await lobbyHintergrund(); return; }
   if (slot === 'podest') { await podestLaden(); return; }
@@ -2516,6 +2700,7 @@ function setzeStumm(an) {
   if (ac) { try { an ? ac.suspend() : ac.resume(); } catch (e) {} }
   $('#tonBtn').textContent = an ? '🔇' : '🔊';
   $('#tonBtn').title = an ? 'Ton ist aus – einschalten (M)' : 'Ton ausschalten (M)';
+  if (typeof radioAnzeigen === 'function' && C) radioAnzeigen();
 }
 $('#tonBtn').addEventListener('click', () => setzeStumm(!stumm));
 setzeStumm(stumm);
@@ -3763,13 +3948,20 @@ function tfWelt(s) {
         W.flaechen.push((x, z) => { const [lx, lz] = tfLokal(o, x, z, gx, gz); return Math.abs(lx) <= h && Math.abs(lz) <= h ? [gy + 2 * h, 'asphalt'] : null; });
         break;
       }
-      case 'wand': W.waende.push({ ax: gx, az: gz, bx: o.x2 ?? gx, bz: o.z2 ?? gz + 4, unten: gy, oben: gy + (o.hoehe || s.wandHoehe || 4) }); break;
+      case 'wand': W.waende.push({ ax: gx, az: gz, bx: o.x2 ?? gx, bz: o.z2 ?? gz + 4, unten: gy, oben: gy + sbWandHoehe(o, s) }); break;
       case 'kegel': W.runde.push({ o, g, x: gx, z: gz, y: gy, r: 0.45 * (o.skala || 1), hoch: o.skala || 1, art: 'kegel' }); break;
       case 'reifen': W.runde.push({ o, g, x: gx, z: gz, y: gy, r: 0.8 * (o.skala || 1), hoch: 1.3 * (o.skala || 1), art: 'reifen' }); break;
       case 'modell': if (g) {
         const b = new THREE.Box3().setFromObject(g), sz = b.getSize(new THREE.Vector3());
         if (isFinite(sz.x) && sz.y > 0.6) W.runde.push({ o, g, x: gx, z: gz, y: b.min.y, r: Math.max(0.5, Math.min(sz.x, sz.z) * 0.45), hoch: sz.y, art: 'fest' });
         break;
+      }
+      default: if (g) {   // Katalog-Modelle (Brücke, Tunnel, Bäume, Laternen …) bringen ihre Form selbst mit
+        const u = g.userData;
+        if (u.flaeche) { const f = u.flaeche; W.flaechen.push((x, z) => { const [lx, lz] = tfLokal(o, x, z, gx, gz), y = f(lx, lz); return y == null ? null : [gy + y, 'asphalt']; }); }
+        for (const w of u.waende || []) { const [ax, az] = tfWeltRichtung(o, w[0], w[1]), [bx, bz] = tfWeltRichtung(o, w[2], w[3]); W.waende.push({ ax: gx + ax, az: gz + az, bx: gx + bx, bz: gz + bz, unten: gy + (w.length > 5 ? w[4] : 0), oben: gy + (w.length > 5 ? w[5] : w[4]) }); }
+        for (const [lx, lz, r, h] of u.kreise || []) { const [dx, dz] = tfWeltRichtung(o, lx, lz); W.runde.push({ o, g, x: gx + dx, z: gz + dz, y: gy, r, hoch: h, art: 'fest' }); }
+        if (u.karte) W.karte.push({ P: u.karte.P.map(([lx, lz]) => { const [dx, dz] = tfWeltRichtung(o, lx, lz); return [gx + dx, gz + dz]; }), b: u.karte.b });
       }
     }
   }
@@ -4536,7 +4728,15 @@ const sbTexCache = new Map(), sbGlbCache = new Map();
 function sbTextur(id) {
   if (!id) return Promise.resolve(null);
   if (!sbTexCache.has(id)) sbTexCache.set(id, (async () => {
-    const t = await ladeTextur(await datei('lib:tex:' + id));
+    const blob = await datei('lib:tex:' + id);
+    if (blob && (blob.type || '').startsWith('video')) {   // Video als bewegte Textur (stumm, in Schleife)
+      const v = document.createElement('video');
+      v.src = URL.createObjectURL(blob); v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.crossOrigin = 'anonymous';
+      v.play().catch(() => {}); addEventListener('pointerdown', () => v.play().catch(() => {}), { once: true });
+      const t = new THREE.VideoTexture(v); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      return t;
+    }
+    const t = await ladeTextur(blob);
     if (t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
     return t;
   })());
@@ -4748,11 +4948,7 @@ function sbBaue(o, strecke) {
     }
     case 'wand': {
       const dx = (o.x2 ?? o.x) - o.x, dz = (o.z2 ?? o.z + 4) - o.z, L = Math.max(0.2, Math.hypot(dx, dz));
-      const H = o.hoehe || (strecke && strecke.wandHoehe) || 4;
-      const mat = new THREE.MeshStandardMaterial({ color: o.farbe || '#b9b2a6', roughness: 0.9 });
-      const w = koerper(new THREE.BoxGeometry(0.4, H, L), mat, 0, H / 2, L / 2);
-      if (o.textur) sbTexAuf(mat, o.textur, L / H, 1);
-      w.userData.wand = true;
+      sbBaueWand(g, o, L, sbWandHoehe(o, strecke));
       break;
     }
     case 'modell': {
@@ -4769,6 +4965,7 @@ function sbBaue(o, strecke) {
       });
       break;
     }
+    default: if (SB_BAU[o.typ]) SB_BAU[o.typ](g, o, strecke);
   }
   sbSetzeLage(g, o);
   g.userData.obj = o;
@@ -4814,6 +5011,733 @@ function sbUmgebung(sc, s, editor) {
     d.rotation.x = Math.PI / 2; d.position.y = s.wandHoehe || 4; u.add(d);
   }
 }
+
+// ================= BAU-KATALOG: fertige Grundmodelle im Aufbau-Stil =================
+// Jedes Modell besteht aus Bauteilen (z. B. Brücke: Fahrbahn, Träger, Pfeiler, Geländer). Jedes Bauteil hat
+// eine eigene Farbe und eine eigene Textur aus der Bibliothek. Ohne eigene Bilder sehen die Modelle schon fertig aus.
+const SB_MATS = new Map();
+function sbMat(key, p) { if (!SB_MATS.has(key)) SB_MATS.set(key, new THREE.MeshStandardMaterial(p)); return SB_MATS.get(key); }
+// Material eines Bauteils: Farbe/Textur des Objekts (o.farbe/o.textur = Hauptteil, o.farb/o.tex = weitere Teile)
+function sbTM(o, teil, std = {}) {
+  const tex = teil === 'haupt' ? o.textur : (o.tex && o.tex[teil]);
+  const farbe = (teil === 'haupt' ? o.farbe : (o.farb && o.farb[teil])) || std.farbe || sbTeilStd(o, teil) || '#ffffff';
+  const rx = std.rx || 1, ry = std.ry || 1;
+  const p = { color: farbe, roughness: std.rau ?? 0.8, metalness: std.metall ?? 0 };
+  if (std.flach) p.flatShading = true;
+  if (std.beide) p.side = THREE.DoubleSide;
+  if (std.alpha) p.alphaTest = 0.45;
+  if (std.leucht) { p.emissive = std.leucht; p.emissiveIntensity = std.li ?? 1; }
+  if (std.basic) {
+    const m = new THREE.MeshBasicMaterial({ color: farbe, map: std.map ? (std.teilen ? std.map : sbKopie(std.map, rx, ry)) : null, toneMapped: false, side: p.side || THREE.FrontSide });
+    if (tex) sbTexAuf(m, tex, rx, ry);
+    return m;
+  }
+  if (!tex && !std.map) return sbMat(JSON.stringify(p), p);
+  const m = new THREE.MeshStandardMaterial({ ...p, map: !tex && std.map ? sbKopie(std.map, rx, ry) : null });
+  if (tex) sbTexAuf(m, tex, rx, ry);
+  return m;
+}
+// Einzelteil mit Lage/Drehung für das Verschmelzen vorbereiten
+function sbTeil(geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, ord = 'XYZ') {
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, ord)), new THREE.Vector3(1, 1, 1)));
+  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+  g.clearGroups();
+  return g;
+}
+// Stab von Punkt a nach b (für Fachwerk und Geländer)
+function sbStab(a, b, r, seg = 6) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), l = d.length();
+  const g = new THREE.CylinderGeometry(r, r, l, seg, 1).toNonIndexed();
+  g.applyMatrix4(new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1)));
+  g.clearGroups();
+  return g;
+}
+// Viele Teile = ein Modell = ein Draw Call
+function sbVerschmolzen(teile, mat, schatten = true) {
+  const m = new THREE.Mesh(mergeGeometries(teile, false), mat);
+  m.castShadow = schatten; m.receiveShadow = true;
+  return m;
+}
+function sbZufall(seed) {
+  let h = 2166136261;
+  for (const c of String(seed)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+}
+
+// ---------- Standard-Texturen (gemalt, damit alles ohne eigene Bilder schon gut aussieht) ----------
+let sbStd2v = null;
+function sbStd2() {
+  if (sbStd2v) return sbStd2v;
+  const wdh = t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+  const R = sbZufall('texturen');
+  const punkte = (g, w, h, n, f, gr = 2) => { for (let i = 0; i < n; i++) { g.fillStyle = f(); g.fillRect(R() * w, R() * h, gr, gr); } };
+  const tuer = (g, w, h, glas) => {
+    g.fillStyle = '#8a5530'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) { g.strokeStyle = `rgba(50,25,8,${0.1 + R() * 0.2})`; const x = R() * w; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + 4, h * 0.3, x - 4, h * 0.6, x, h); g.stroke(); }
+    const feld = (x, y, fw, fh) => { g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x, y, fw, fh); g.fillStyle = 'rgba(255,220,180,0.12)'; g.fillRect(x + 3, y + 3, fw - 6, fh - 6); g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 2; g.strokeRect(x + 6, y + 6, fw - 12, fh - 12); };
+    if (glas) {
+      const gr = g.createLinearGradient(0, 18, 0, 120); gr.addColorStop(0, '#bfe0f5'); gr.addColorStop(1, '#4f7da0');
+      g.fillStyle = gr; g.fillRect(18, 18, w - 36, 104); g.fillStyle = '#8a5530'; g.fillRect(w / 2 - 3, 18, 6, 104); g.fillRect(18, 68, w - 36, 5);
+      g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 3; g.beginPath(); g.moveTo(26, 60); g.lineTo(50, 28); g.stroke();
+    } else { feld(16, 16, w / 2 - 22, 100); feld(w / 2 + 6, 16, w / 2 - 22, 100); }
+    feld(16, 140, w / 2 - 22, 100); feld(w / 2 + 6, 140, w / 2 - 22, 100);
+  };
+  sbStd2v = {
+    ziegel: wdh(leinwand(256, 256, (g, w, h) => {
+      g.fillStyle = '#c9c1b4'; g.fillRect(0, 0, w, h);
+      const rh = 16, bw = 64;
+      for (let r = 0; r < h / rh; r++) for (let c = -1; c <= w / bw; c++) {
+        const x = c * bw + (r % 2 ? bw / 2 : 0), y = r * rh, v = R();
+        g.fillStyle = `hsl(${8 + v * 14},${42 + v * 22}%,${33 + R() * 14}%)`; g.fillRect(x + 2, y + 2, bw - 4, rh - 4);
+        g.fillStyle = 'rgba(255,255,255,0.09)'; g.fillRect(x + 2, y + 2, bw - 4, 3);
+        g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(x + 2, y + rh - 5, bw - 4, 3);
+      }
+      punkte(g, w, h, 1800, () => `rgba(0,0,0,${R() * 0.12})`);
+    })),
+    putz: wdh(leinwand(256, 256, (g, w, h) => {
+      g.fillStyle = '#efebe4'; g.fillRect(0, 0, w, h);
+      punkte(g, w, h, 6000, () => `rgba(${R() < 0.5 ? '0,0,0' : '255,255,255'},${R() * 0.07})`);
+      for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(0,0,0,${R() * 0.025})`; g.beginPath(); g.arc(30 + R() * (w - 60), 30 + R() * (h - 60), 8 + R() * 22, 0, 7); g.fill(); }
+    })),
+    bretter: wdh(leinwand(256, 256, (g, w, h) => {
+      const n = 8, ph = h / n;
+      for (let i = 0; i < n; i++) {
+        g.fillStyle = `hsl(27,${36 + R() * 14}%,${34 + R() * 10}%)`; g.fillRect(0, i * ph, w, ph);
+        for (let k = 0; k < 12; k++) { g.strokeStyle = `rgba(60,30,10,${0.12 + R() * 0.2})`; const y = i * ph + 3 + R() * (ph - 6); g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + 2, w * 0.6, y - 2, w, y); g.stroke(); }
+        g.fillStyle = 'rgba(255,230,200,0.12)'; g.fillRect(0, i * ph, w, 2);
+        g.fillStyle = 'rgba(25,12,4,0.6)'; g.fillRect(0, i * ph + ph - 3, w, 3);
+      }
+    })),
+    stein: wdh(leinwand(256, 256, (g, w, h) => {
+      g.fillStyle = '#7d776d'; g.fillRect(0, 0, w, h);
+      const rh = 32;
+      for (let r = 0; r < h / rh; r++) {
+        let x = -R() * 40;
+        while (x < w) {
+          const bw = 34 + R() * 40, l = 52 + R() * 16;
+          const zeichne = xx => { g.fillStyle = `hsl(${30 + R() * 15},${8 + R() * 10}%,${l}%)`; g.beginPath(); g.roundRect(xx + 2, r * rh + 2, bw - 4, rh - 4, 6); g.fill(); g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(xx + 5, r * rh + 4, bw - 12, 4); };
+          zeichne(x); if (x + bw > w) zeichne(x - w);
+          x += bw;
+        }
+      }
+      punkte(g, w, h, 2500, () => `rgba(0,0,0,${R() * 0.15})`);
+    })),
+    beton: wdh(leinwand(256, 256, (g, w, h) => {
+      g.fillStyle = '#c4c0b8'; g.fillRect(0, 0, w, h);
+      punkte(g, w, h, 7000, () => `rgba(${R() < 0.5 ? '0,0,0' : '255,255,255'},${R() * 0.1})`);
+      g.strokeStyle = 'rgba(0,0,0,0.18)'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2);
+      g.fillStyle = 'rgba(0,0,0,0.25)'; for (const [x, y] of [[40, 40], [216, 40], [40, 216], [216, 216]]) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }
+    })),
+    dach: wdh(leinwand(256, 256, (g, w, h) => {
+      g.fillStyle = '#5c5c5c'; g.fillRect(0, 0, w, h);
+      const rh = 32, bw = 32;
+      for (let r = 0; r < h / rh; r++) for (let c = -1; c <= w / bw; c++) {
+        const x = c * bw + (r % 2 ? bw / 2 : 0), y = r * rh, l = 74 + R() * 12;
+        const gr = g.createLinearGradient(x, 0, x + bw, 0);
+        gr.addColorStop(0, `hsl(0,0%,${l - 20}%)`); gr.addColorStop(0.45, `hsl(0,0%,${l}%)`); gr.addColorStop(1, `hsl(0,0%,${l - 24}%)`);
+        g.fillStyle = gr; g.beginPath(); g.moveTo(x + 1, y); g.lineTo(x + bw - 1, y); g.lineTo(x + bw - 1, y + rh - 7); g.quadraticCurveTo(x + bw / 2, y + rh + 3, x + 1, y + rh - 7); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x, y + rh - 3, bw, 3);
+      }
+    })),
+    tuer: leinwand(128, 256, (g, w, h) => tuer(g, w, h, false)),
+    tuerGlas: leinwand(128, 256, (g, w, h) => tuer(g, w, h, true)),
+    garage: leinwand(256, 256, (g, w, h) => {
+      for (let i = 0; i < 8; i++) { const y = i * h / 8, gr = g.createLinearGradient(0, y, 0, y + h / 8); gr.addColorStop(0, '#f4f4f0'); gr.addColorStop(0.85, '#cbcbc4'); gr.addColorStop(1, '#8b8b85'); g.fillStyle = gr; g.fillRect(0, y, w, h / 8); }
+      g.fillStyle = '#6a6a6a'; g.fillRect(w / 2 - 16, h * 0.56, 32, 6);
+    }),
+    glas: leinwand(128, 128, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, w * 0.3, h); gr.addColorStop(0, '#d5ecfa'); gr.addColorStop(0.5, '#7fb0d2'); gr.addColorStop(1, '#3f6886');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 9; g.beginPath(); g.moveTo(10, 70); g.lineTo(70, 10); g.stroke();
+      g.lineWidth = 4; g.beginPath(); g.moveTo(26, 84); g.lineTo(84, 26); g.stroke();
+    }),
+    laden: leinwand(128, 256, (g, w, h) => {
+      g.fillStyle = '#e6e6e6'; g.fillRect(0, 0, w, h);
+      for (let y = 12; y < h - 12; y += 12) { g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(10, y + 8, w - 20, 4); g.fillStyle = 'rgba(255,255,255,0.4)'; g.fillRect(10, y, w - 20, 3); }
+      g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 8; g.strokeRect(4, 4, w - 8, h - 8);
+    }),
+    hecke: wdh(leinwand(256, 256, (g, w, h) => {
+      g.fillStyle = '#2f6b2a'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 1600; i++) { const l = 22 + R() * 28; g.fillStyle = `hsl(${95 + R() * 25},${45 + R() * 20}%,${l}%)`; g.beginPath(); g.ellipse(R() * w, R() * h, 3 + R() * 5, 2 + R() * 3, R() * 3, 0, 7); g.fill(); }
+    })),
+    bande: wdh(leinwand(256, 64, (g, w, h) => {
+      g.fillStyle = '#e8322b'; g.fillRect(0, 0, w / 2, h); g.fillStyle = '#f4f4f4'; g.fillRect(w / 2, 0, w / 2, h);
+      g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, h - 6, w, 6);
+    })),
+    gitter: wdh(leinwand(128, 128, (g, w, h) => {
+      g.clearRect(0, 0, w, h); g.strokeStyle = '#ffffff'; g.lineWidth = 3;
+      for (let i = -w; i < w * 2; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke(); g.beginPath(); g.moveTo(i, h); g.lineTo(i + h, 0); g.stroke(); }
+    })),
+    birke: leinwand(64, 256, (g, w, h) => {
+      g.fillStyle = '#efece4'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(30,30,30,${0.5 + R() * 0.4})`; g.fillRect(R() * w, R() * h, 8 + R() * 22, 2 + R() * 4); }
+    }),
+    asphalt: wdh(leinwand(256, 256, (g, w, h) => { g.fillStyle = '#55565c'; g.fillRect(0, 0, w, h); punkte(g, w, h, 3000, () => { const c = 70 + R() * 40; return `rgb(${c},${c},${c + 4})`; }, 1.5); g.fillStyle = '#f0f0f0'; g.fillRect(w / 2 - 3, 0, 6, h / 2); })),
+    plakat: leinwand(512, 256, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#ff7a1a'); gr.addColorStop(0.5, '#ff2e7e'); gr.addColorStop(1, '#7a2bff');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(255,255,255,0.12)';
+      for (let i = 0; i < 12; i++) { g.save(); g.translate(w * 0.82, h * 0.5); g.rotate(i * Math.PI / 6); g.fillRect(0, -10, w, 20); g.restore(); }
+      for (let x = 0; x < w; x += 16) for (let y = 0; y < 2; y++) { g.fillStyle = (x / 16 + y) % 2 ? '#111' : '#fff'; g.fillRect(x, h - 32 + y * 16, 16, 16); }
+      g.fillStyle = '#fff'; g.strokeStyle = '#1b0b33'; g.lineWidth = 10; g.lineJoin = 'round';
+      g.font = 'italic 900 64px Rubik, sans-serif'; g.textBaseline = 'middle';
+      const t = (document.title || 'FUN RACER').toUpperCase().split(' ');
+      const z1 = t.slice(0, Math.ceil(t.length / 2)).join(' '), z2 = t.slice(Math.ceil(t.length / 2)).join(' ');
+      for (const [txt, y] of [[z1, 78], [z2, 148]]) { g.save(); const f = Math.min(1, (w * 0.62) / Math.max(1, g.measureText(txt).width)); g.translate(30, y); g.scale(f, f); g.strokeText(txt, 0, 0); g.fillText(txt, 0, 0); g.restore(); }
+    })
+  };
+  return sbStd2v;
+}
+// Leuchtschein für Lampen
+let sbGlowMat = null;
+function sbGlow() {
+  if (!sbGlowMat) {
+    const t = leinwand(64, 64, (g, w, h) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,236,180,1)'); r.addColorStop(0.25, 'rgba(255,205,120,0.5)'); r.addColorStop(1, 'rgba(255,180,80,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); });
+    sbGlowMat = new THREE.SpriteMaterial({ map: t, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+  }
+  return new THREE.Sprite(sbGlowMat);
+}
+// Videoleinwand ohne eigenes Bild: bewegte Standard-Anzeige (eine für alle Leinwände)
+const SB_LW = {
+  cv: null, t: null, zeit: 0, warte: 0, an: false,
+  tex() {
+    if (!this.t) { this.cv = document.createElement('canvas'); this.cv.width = 512; this.cv.height = 288; this.t = new THREE.CanvasTexture(this.cv); this.t.colorSpace = THREE.SRGBColorSpace; this.malen(); }
+    return this.t;
+  },
+  malen() {
+    const g = this.cv.getContext('2d'), w = 512, h = 288, z = this.zeit;
+    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#120a2e'); gr.addColorStop(1, '#3a0d4f'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.save(); g.globalAlpha = 0.25; for (let i = -10; i < 20; i++) { g.fillStyle = i % 2 ? '#ff2e7e' : '#2ee6ff'; g.beginPath(); const x = i * 40 + (z * 60) % 80; g.moveTo(x, h); g.lineTo(x + 40, h); g.lineTo(x + 140, 0); g.lineTo(x + 100, 0); g.fill(); } g.restore();
+    const s = 1 + Math.sin(z * 3) * 0.04;
+    g.save(); g.translate(w / 2, h / 2 - 10); g.scale(s, s); g.fillStyle = '#fff'; g.strokeStyle = '#ff2e7e'; g.lineWidth = 8; g.lineJoin = 'round';
+    g.font = 'italic 900 54px Rubik, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const t = (document.title || 'FUN RACER').toUpperCase(), f = Math.min(1, (w * 0.86) / Math.max(1, g.measureText(t).width)); g.scale(f, f); g.strokeText(t, 0, 0); g.fillText(t, 0, 0); g.restore();
+    g.fillStyle = '#0008'; g.fillRect(0, h - 40, w, 40); g.fillStyle = '#ffd23f'; g.font = 'bold 22px Rubik, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+    const lauf = '★ LIVE VON DER STRECKE ★ GAS GEBEN ★ ITEMS SAMMELN ★ DRIFTEN ★ ';
+    const lw = g.measureText(lauf).width, x0 = -((z * 90) % lw); for (let x = x0; x < w; x += lw) g.fillText(lauf, x, h - 20);
+    if (Math.floor(z * 2) % 2) { g.fillStyle = '#ff3b30'; g.beginPath(); g.arc(28, 26, 8, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 18px Rubik, sans-serif'; g.fillText('LIVE', 42, 27); }
+    this.t.needsUpdate = true;
+  },
+  schritt(dt) { if (!this.t || !this.an) return; this.zeit += dt; this.warte -= dt; if (this.warte > 0) return; this.warte = 1 / 15; this.malen(); }
+};
+
+// ---------- Bauteile je Modell (Name, Standardfarbe) ----------
+const SB_WANDART = {
+  '': { name: 'Wand (einfach)', teile: [{ k: 'haupt', l: 'Wand', f: '#b9b2a6' }] },
+  putz: { name: 'Hauswand (Putz)', teile: [{ k: 'haupt', l: 'Putz', f: '#efe2cc' }, { k: 'sockel', l: 'Sockel', f: '#9a9286' }] },
+  ziegel: { name: 'Ziegelwand', teile: [{ k: 'haupt', l: 'Mauerwerk', f: '#ffffff' }, { k: 'sockel', l: 'Sockel', f: '#8a847c' }] },
+  stein: { name: 'Steinmauer', teile: [{ k: 'haupt', l: 'Mauerwerk', f: '#ffffff' }, { k: 'krone', l: 'Mauerkrone', f: '#a8a196' }] },
+  holz: { name: 'Holzwand', teile: [{ k: 'haupt', l: 'Bretter', f: '#ffffff' }, { k: 'sockel', l: 'Sockel', f: '#8a847c' }] },
+  hecke: { name: 'Hecke', h: 1.6, teile: [{ k: 'haupt', l: 'Hecke', f: '#ffffff' }] },
+  leitplanke: { name: 'Leitplanke', h: 0.9, niedrig: true, teile: [{ k: 'haupt', l: 'Planke', f: '#c9ced6' }, { k: 'pfosten', l: 'Pfosten', f: '#8f969e' }] },
+  bande: { name: 'Betonbande', h: 1.0, niedrig: true, teile: [{ k: 'haupt', l: 'Bande', f: '#ffffff' }] },
+  reifen: { name: 'Reifenwand', h: 1.05, niedrig: true, teile: [{ k: 'haupt', l: 'Reifen', f: '#26262b' }, { k: 'akzent', l: 'Farbige Reifen', f: '#f4f4f4' }] },
+  zaun: { name: 'Holzzaun', h: 1.2, niedrig: true, teile: [{ k: 'haupt', l: 'Latten', f: '#f2efe8' }, { k: 'pfosten', l: 'Pfosten & Riegel', f: '#e2dccf' }] },
+  gitter: { name: 'Gitterzaun', h: 3, niedrig: true, teile: [{ k: 'haupt', l: 'Gitter', f: '#c3c8ce' }, { k: 'pfosten', l: 'Pfosten', f: '#8f969e' }] }
+};
+const SB_BAUMFARBE = { laub: ['#4f9e3a', '#7a5232'], tanne: ['#2f7a45', '#5e3f26'], palme: ['#3fae4a', '#a8865a'], busch: ['#4a9a3c', '#6b4a2a'], birke: ['#8cc63f', '#ffffff'], kirsche: ['#f3a3c6', '#6e4a3a'] };
+function sbTeile(o) {
+  const a = o.art || '';
+  switch (o.typ) {
+    case 'wand': return (SB_WANDART[a] || SB_WANDART['']).teile;
+    case 'fenster': return [{ k: 'haupt', l: 'Rahmen', f: '#f4f1ea' }, { k: 'glas', l: 'Scheibe', f: '#ffffff' }, ...(a === 'schau' ? [] : [{ k: 'bank', l: 'Fensterbank', f: '#d9d4ca' }]), ...(a === 'laeden' ? [{ k: 'laeden', l: 'Fensterläden', f: '#3f7a4f' }] : [])];
+    case 'tuer': return [{ k: 'haupt', l: 'Zarge (Rahmen)', f: '#f4f1ea' }, { k: 'blatt', l: a === 'garage' ? 'Tor' : 'Türblatt', f: '#ffffff' }, ...(a === 'garage' ? [] : [{ k: 'griff', l: 'Griff', f: '#d4af37' }]), { k: 'stufe', l: 'Stufe', f: '#bdb6aa' }];
+    case 'dach': return [{ k: 'haupt', l: a === 'flach' ? 'Dachfläche' : 'Dachziegel', f: a === 'flach' ? '#9b9b9b' : '#c8553d' },
+      ...(a === 'sattel' || a === 'pult' || !a ? [{ k: 'giebel', l: 'Giebel', f: '#efe2cc' }] : a === 'flach' ? [{ k: 'giebel', l: 'Attika (Rand)', f: '#efe2cc' }] : []),
+      ...(a !== 'flach' ? [{ k: 'dachstuhl', l: 'Dachstuhl (Sparren, Pfetten, Traufbrett)', f: '#8a5a36' }] : []),
+      ...(a === 'sattel' || !a ? [{ k: 'first', l: 'First', f: '#8c3b2b' }] : [])];
+    case 'tunnel': return [{ k: 'haupt', l: 'Röhre', f: '#d8d2c8' }, { k: 'portal', l: 'Portal', f: '#ffffff' }, { k: 'licht', l: 'Lampen', f: '#ffe3a0' }];
+    case 'bruecke': return [{ k: 'haupt', l: 'Fahrbahn', f: '#ffffff' }, { k: 'rand', l: 'Randstein', f: '#ffffff' },
+      ...(a === 'stein' ? [{ k: 'pfeiler', l: 'Mauerwerk & Bögen', f: '#ffffff' }, { k: 'gelaender', l: 'Brüstung', f: '#ffffff' }]
+        : [{ k: 'traeger', l: 'Träger', f: a === 'stahl' ? '#5b6068' : '#cdc8bf' }, { k: 'pfeiler', l: 'Pfeiler', f: '#bdb7ad' }, { k: 'gelaender', l: 'Geländer', f: '#9aa3ad' }]),
+      ...(a === 'stahl' ? [{ k: 'bogen', l: 'Stahl-Fachwerk', f: '#c0392b' }] : []), { k: 'rampe', l: 'Auffahrten', f: a === 'stein' ? '#ffffff' : '#bdb7ad' }];
+    case 'laterne': return [{ k: 'haupt', l: 'Mast', f: '#2d3b33' }, { k: 'leuchte', l: 'Leuchte', f: '#fff4cf' }];
+    case 'baum': { const f = SB_BAUMFARBE[a || 'laub'] || SB_BAUMFARBE.laub; return [{ k: 'haupt', l: 'Stamm', f: f[1] }, { k: 'krone', l: a === 'palme' ? 'Palmwedel' : a === 'tanne' ? 'Nadeln' : 'Blätter', f: f[0] }]; }
+    case 'plakat': return [{ k: 'haupt', l: 'Gestell', f: '#2b2f36' }, { k: 'bild', l: 'Plakat (Bild)', f: '#ffffff' }];
+    case 'leinwand': return [{ k: 'haupt', l: 'Gerüst', f: '#9aa1aa' }, { k: 'rahmen', l: 'Rahmen', f: '#15171b' }, { k: 'bild', l: 'Bild / Video', f: '#ffffff' }];
+  }
+  return null;
+}
+function sbTeilStd(o, k) { const t = sbTeile(o); const x = t && t.find(t => t.k === k); return x ? x.f : null; }
+const sbWandHoehe = (o, s) => o.hoehe || (SB_WANDART[o.art || ''] || {}).h || (s && s.wandHoehe) || 4;
+
+// ---------- Bauteile der Modelle ----------
+const SB_BAU = {};
+// Wände in vielen Arten (gezogen wie bisher): lokal entlang z von 0 bis L
+function sbBaueWand(g, o, L, H) {
+  const art = o.art || '', S2 = sbStd2(), L2 = L + 0.4, zc = L / 2;
+  const box = (mat, w, h, l, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+  switch (art) {
+    case 'putz': case 'ziegel': case 'holz': {
+      const map = art === 'putz' ? S2.putz : art === 'ziegel' ? S2.ziegel : S2.bretter;
+      box(sbTM(o, 'haupt', { map, rx: L2 / 2, ry: H / 2, rau: 0.9 }), 0.4, H, L2, 0, H / 2, zc);
+      box(sbTM(o, 'sockel', { map: S2.stein, rx: L2 / 2, ry: 0.25, rau: 0.95 }), 0.5, 0.5, L2 + 0.1, 0, 0.25, zc);
+      break;
+    }
+    case 'stein':
+      box(sbTM(o, 'haupt', { map: S2.stein, rx: L2 / 2, ry: H / 2, rau: 0.95 }), 0.6, H, L2, 0, H / 2, zc);
+      box(sbTM(o, 'krone', { rau: 0.9 }), 0.76, 0.2, L2 + 0.16, 0, H + 0.1, zc);
+      break;
+    case 'hecke': box(sbTM(o, 'haupt', { map: S2.hecke, rx: L2 / 1.5, ry: H / 1.5, rau: 1 }), 1.0, H, L2, 0, H / 2, zc); break;
+    case 'leitplanke': {
+      const P = [], Rl = [], n = Math.max(1, Math.round(L / 2));
+      for (let i = 0; i <= n; i++) P.push(sbTeil(new THREE.BoxGeometry(0.12, H, 0.1), -0.06, H / 2, L * i / n));
+      Rl.push(sbTeil(new THREE.BoxGeometry(0.05, 0.34, L + 0.3), 0.04, H - 0.3, zc), sbTeil(new THREE.BoxGeometry(0.1, 0.08, L + 0.3), 0.09, H - 0.4, zc), sbTeil(new THREE.BoxGeometry(0.1, 0.08, L + 0.3), 0.09, H - 0.2, zc));
+      g.add(sbVerschmolzen(P, sbTM(o, 'pfosten', { rau: 0.5, metall: 0.6 })), sbVerschmolzen(Rl, sbTM(o, 'haupt', { rau: 0.32, metall: 0.75, rx: L / 4 })));
+      break;
+    }
+    case 'bande': {
+      const m = sbTM(o, 'haupt', { map: S2.bande, rx: L / 4, ry: 1, rau: 0.8 });
+      box(m, 0.64, 0.35, L, 0, 0.175, zc); box(m, 0.36, H - 0.35, L, 0, 0.35 + (H - 0.35) / 2, zc);
+      break;
+    }
+    case 'reifen': {
+      const A = [], B = [], n = Math.max(1, Math.round(L / 0.95)), geo = new THREE.TorusGeometry(0.33, 0.15, 5, 10);
+      for (let i = 0; i < n; i++) { const z = (i + 0.5) * L / n, liste = i % 4 === 3 ? B : A; for (let j = 0; j < 3; j++) liste.push(sbTeil(geo, 0, 0.15 + j * 0.3, z, Math.PI / 2, 0, j * 0.7)); }
+      if (A.length) g.add(sbVerschmolzen(A, sbTM(o, 'haupt', { rau: 0.9 })));
+      if (B.length) g.add(sbVerschmolzen(B, sbTM(o, 'akzent', { rau: 0.8 })));
+      break;
+    }
+    case 'zaun': {
+      const P = [], Lt = [], n = Math.max(1, Math.round(L / 2.4)), m = Math.max(1, Math.round(L / 0.24));
+      for (let i = 0; i <= n; i++) P.push(sbTeil(new THREE.BoxGeometry(0.14, H + 0.1, 0.14), 0, (H + 0.1) / 2, L * i / n));
+      for (const y of [H * 0.28, H * 0.74]) P.push(sbTeil(new THREE.BoxGeometry(0.06, 0.1, L), 0.1, y, zc));
+      for (let i = 0; i < m; i++) { const z = (i + 0.5) * L / m; Lt.push(sbTeil(new THREE.BoxGeometry(0.03, H - 0.16, 0.11), 0.145, (H - 0.16) / 2, z), sbTeil(new THREE.ConeGeometry(0.078, 0.14, 4), 0.145, H - 0.09, z, 0, Math.PI / 4, 0)); }
+      g.add(sbVerschmolzen(P, sbTM(o, 'pfosten', { rau: 0.85 })), sbVerschmolzen(Lt, sbTM(o, 'haupt', { rau: 0.85 })));
+      break;
+    }
+    case 'gitter': {
+      const P = [], n = Math.max(1, Math.round(L / 3));
+      for (let i = 0; i <= n; i++) P.push(sbTeil(new THREE.CylinderGeometry(0.05, 0.05, H, 8), 0, H / 2, L * i / n));
+      P.push(sbStab([0, H, 0], [0, H, L], 0.035, 6), sbStab([0, 0.08, 0], [0, 0.08, L], 0.03, 6));
+      g.add(sbVerschmolzen(P, sbTM(o, 'pfosten', { rau: 0.4, metall: 0.7 })));
+      const netz = new THREE.Mesh(new THREE.PlaneGeometry(L, H - 0.1), sbTM(o, 'haupt', { map: S2.gitter, rx: L / 1.2, ry: (H - 0.1) / 1.2, beide: true, alpha: true, rau: 0.5, metall: 0.5 }));
+      netz.rotation.y = Math.PI / 2; netz.position.set(0, H / 2, zc); netz.castShadow = true; g.add(netz);
+      break;
+    }
+    default: {
+      const w = box(sbTM(o, 'haupt', { rau: 0.9, rx: L / H, ry: 1 }), 0.4, H, L2, 0, H / 2, zc);
+      w.userData.wand = true;
+    }
+  }
+}
+
+SB_BAU.laterne = (g, o) => {
+  const sk = o.skala || 1, art = o.art || 'klassisch', licht = o.licht !== false;
+  const metall = sbTM(o, 'haupt', { rau: 0.45, metall: 0.55 });
+  const glas = sbTM(o, 'leuchte', licht ? { rau: 0.2, leucht: '#ffc561', li: 1.3 } : { rau: 0.2 });
+  const T = [], G = [], lichter = [];
+  const Z = (rt, rb, h, seg = 12) => new THREE.CylinderGeometry(rt, rb, h, seg);
+  if (art === 'klassisch') {
+    T.push(sbTeil(Z(0.26, 0.32, 0.5), 0, 0.25, 0), sbTeil(Z(0.15, 0.24, 0.3), 0, 0.65, 0), sbTeil(Z(0.085, 0.12, 4.1), 0, 2.85, 0), sbTeil(Z(0.15, 0.15, 0.1), 0, 1.4, 0), sbTeil(Z(0.15, 0.15, 0.1), 0, 4.85, 0), sbTeil(Z(0.24, 0.08, 0.3), 0, 5.05, 0));
+    T.push(sbTeil(new THREE.BoxGeometry(0.5, 0.06, 0.5), 0, 5.22, 0), sbTeil(new THREE.BoxGeometry(0.52, 0.06, 0.52), 0, 5.98, 0));
+    for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) T.push(sbTeil(new THREE.BoxGeometry(0.045, 0.74, 0.045), x * 0.21, 5.6, z * 0.21));
+    T.push(sbTeil(new THREE.ConeGeometry(0.42, 0.42, 4), 0, 6.22, 0, 0, Math.PI / 4, 0), sbTeil(new THREE.SphereGeometry(0.07, 10, 8), 0, 6.5, 0));
+    G.push(sbTeil(new THREE.BoxGeometry(0.38, 0.7, 0.38), 0, 5.6, 0));
+    lichter.push([0, 5.6, 0, 2.6]);
+  } else {
+    const hoch = 7, arme = art === 'doppel' ? [1, -1] : [1];
+    T.push(sbTeil(Z(0.22, 0.3, 0.6, 8), 0, 0.3, 0), sbTeil(Z(0.07, 0.13, hoch, 10), 0, hoch / 2 + 0.3, 0));
+    for (const s of arme) {
+      const kurve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, hoch, 0), new THREE.Vector3(0, hoch + 0.95, s * 0.3), new THREE.Vector3(0, hoch + 0.72, s * 2.2));
+      T.push(sbTeil(new THREE.TubeGeometry(kurve, 12, 0.06, 6, false)));
+      T.push(sbTeil(new THREE.BoxGeometry(0.42, 0.16, 0.95), 0, hoch + 0.66, s * 2.45));
+      G.push(sbTeil(new THREE.BoxGeometry(0.32, 0.04, 0.8), 0, hoch + 0.57, s * 2.45));
+      lichter.push([0, hoch + 0.35, s * 2.45, 3.4]);
+    }
+  }
+  const m = sbVerschmolzen(T, metall); m.scale.setScalar(sk); g.add(m);
+  const gl = sbVerschmolzen(G, glas, false); gl.scale.setScalar(sk); g.add(gl);
+  if (licht) for (const [x, y, z, s] of lichter) { const sp = sbGlow(); sp.position.set(x * sk, y * sk, z * sk); sp.scale.setScalar(s * sk); g.add(sp); }
+  g.userData.kreise = [[0, 0, 0.3 * sk, 6 * sk]];
+};
+
+function sbPalmBlatt(rnd) {
+  const L = 3.2 + rnd() * 0.6, geo = new THREE.PlaneGeometry(L, 0.95, 8, 2), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = (p.getX(i) + L / 2) / L, y = p.getY(i);
+    const breit = Math.sin(Math.PI * Math.min(1, t * 1.15)) * (1 - t * 0.35);
+    p.setXYZ(i, t * L, 0.7 * t - 1.9 * t * t + Math.abs(y) * 0.35 * breit, y * breit);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+SB_BAU.baum = (g, o) => {
+  const sk = o.skala || 1, art = o.art || 'laub', rnd = sbZufall(o.id + art);
+  const jit = c => { const col = new THREE.Color(c), hsl = {}; col.getHSL(hsl); col.setHSL(hsl.h + (rnd() - 0.5) * 0.03, hsl.s, klemm(hsl.l + (rnd() - 0.5) * 0.08, 0, 1)); return '#' + col.getHexString(); };
+  const kStd = (o.farb && o.farb.krone) || sbTeilStd(o, 'krone');
+  const krone = sbTM(o, 'krone', { farbe: o.farb && o.farb.krone ? kStd : jit(kStd), rau: 0.85, flach: true, beide: art === 'palme' });
+  const stamm = sbTM(o, 'haupt', art === 'birke' ? { map: sbStd2().birke, rau: 0.9 } : { rau: 0.9, flach: true });
+  const S = [], K = [];
+  let r = 0.4;
+  const ico = (rad) => new THREE.IcosahedronGeometry(rad, 1);
+  if (art === 'tanne') {
+    S.push(sbTeil(new THREE.CylinderGeometry(0.2, 0.32, 1.8, 7), 0, 0.9, 0));
+    for (let i = 0; i < 4; i++) { const f = 1 - i / 4; K.push(sbTeil(new THREE.ConeGeometry(0.7 + 1.8 * f, 2.5, 9), 0, 2.2 + i * 1.35, 0, 0, rnd() * 3, 0)); }
+  } else if (art === 'palme') {
+    const neig = 0.35 + rnd() * 0.45; let x = 0, y = 0;
+    for (let i = 0; i < 7; i++) {
+      const h = 0.95, a = neig * (i / 7);
+      const nx = x + Math.sin(a) * h, ny = y + Math.cos(a) * h;
+      S.push(sbTeil(new THREE.CylinderGeometry(0.17 - i * 0.008, 0.24 - i * 0.008, h + 0.06, 7), (x + nx) / 2, (y + ny) / 2, 0, 0, 0, -a));
+      x = nx; y = ny;
+    }
+    for (let i = 0; i < 3; i++) S.push(sbTeil(new THREE.SphereGeometry(0.17, 7, 5), x + Math.cos(i * 2.1) * 0.22, y - 0.22, Math.sin(i * 2.1) * 0.22));
+    for (let i = 0; i < 8; i++) K.push(sbTeil(sbPalmBlatt(rnd), x, y, 0, 0, i * Math.PI / 4 + rnd() * 0.3, 0));
+    r = 0.35;
+  } else {
+    const busch = art === 'busch', birke = art === 'birke';
+    const sh = busch ? 0.3 : birke ? 3.4 : 2.6;
+    if (!busch) {
+      S.push(sbTeil(new THREE.CylinderGeometry(birke ? 0.13 : 0.2, birke ? 0.19 : 0.34, sh + 0.9, 7), 0, (sh + 0.9) / 2, 0));
+      for (let i = 0; i < 2; i++) { const w = rnd() * 6.28; S.push(sbTeil(new THREE.CylinderGeometry(0.05, 0.09, 1.3, 5), Math.cos(w) * 0.35, sh - 0.1, Math.sin(w) * 0.35, Math.sin(w) * 0.7, 0, -Math.cos(w) * 0.7)); }
+    }
+    const n = busch ? 4 : 6, R0 = busch ? 0.75 : birke ? 1.05 : 1.45, mitte = busch ? 0.55 : sh + R0 * 0.9;
+    K.push(sbTeil(ico(R0 * 1.15), 0, mitte + R0 * 0.25, 0, rnd(), rnd(), rnd()));
+    for (let i = 0; i < n; i++) { const w = i / n * 6.28 + rnd(), rr = R0 * (0.65 + rnd() * 0.35), d = R0 * (0.75 + rnd() * 0.25); K.push(sbTeil(ico(rr), Math.cos(w) * d, mitte + (rnd() - 0.4) * R0 * (birke ? 1.6 : 0.9), Math.sin(w) * d, rnd(), rnd(), rnd())); }
+    r = busch ? 0.9 : birke ? 0.3 : 0.45;
+  }
+  if (S.length) { const m = sbVerschmolzen(S, stamm); m.scale.setScalar(sk); g.add(m); }
+  const k = sbVerschmolzen(K, krone); k.scale.setScalar(sk); g.add(k);
+  g.userData.kreise = [[0, 0, r * sk, (art === 'busch' ? 1.5 : 6) * sk]];
+};
+
+SB_BAU.plakat = (g, o) => {
+  const sk = o.skala || 1, gross = o.art === 'gross';
+  const B = (o.breite || (gross ? 10 : 6)) * sk, H = (o.hoehe || (gross ? 5 : 3)) * sk, unten = (gross ? 6.5 : 1.1) * sk, T = [], G = [];
+  T.push(sbTeil(new THREE.BoxGeometry(B + 0.3 * sk, H + 0.3 * sk, 0.22 * sk), 0, unten + H / 2, -0.03 * sk));
+  if (gross) {
+    T.push(sbTeil(new THREE.CylinderGeometry(0.32 * sk, 0.44 * sk, unten, 10), 0, unten / 2, -0.4 * sk));
+    T.push(sbTeil(new THREE.BoxGeometry(B * 0.7, 0.08 * sk, 0.9 * sk), 0, unten - 0.1 * sk, 0.4 * sk));
+    for (const s of [-1, 0, 1]) {
+      const x = s * B * 0.33;
+      T.push(sbStab([x, unten + H + 0.15 * sk, -0.05 * sk], [x, unten + H + 0.5 * sk, 0.9 * sk], 0.04 * sk));
+      G.push(sbTeil(new THREE.BoxGeometry(0.5 * sk, 0.12 * sk, 0.3 * sk), x, unten + H + 0.45 * sk, 0.95 * sk, -0.5, 0, 0));
+    }
+  } else for (const s of [-1, 1]) T.push(sbTeil(new THREE.BoxGeometry(0.16 * sk, unten + H * 0.5, 0.16 * sk), s * (B / 2 - 0.4 * sk), (unten + H * 0.5) / 2, -0.2 * sk));
+  g.add(sbVerschmolzen(T, sbTM(o, 'haupt', { rau: 0.5, metall: 0.5 })));
+  if (G.length) g.add(sbVerschmolzen(G, sbMat('plakat:lampe', { color: '#fff4cf', emissive: '#ffcf70', emissiveIntensity: 1.2 }), false));
+  const bild = new THREE.Mesh(new THREE.PlaneGeometry(B, H), sbTM(o, 'bild', { map: sbStd2().plakat, rau: 0.55 }));
+  bild.position.set(0, unten + H / 2, 0.085 * sk); bild.receiveShadow = true; g.add(bild);
+  if (o.beidseitig) { const b2 = bild.clone(); b2.rotation.y = Math.PI; b2.position.z = -0.145 * sk; g.add(b2); }
+  g.userData.kreise = gross ? [[0, -0.4 * sk, 0.48 * sk, unten]] : [[-(B / 2 - 0.4 * sk), -0.2 * sk, 0.25 * sk, unten], [B / 2 - 0.4 * sk, -0.2 * sk, 0.25 * sk, unten]];
+};
+
+// Fachwerk-Turm (Videoleinwand) aus Stäben
+function sbFachwerkTurm(T, x, z, hoch, w, r) {
+  const n = Math.max(2, Math.round(hoch / 0.9)), e = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (const [a, b] of e) T.push(sbStab([x + a * w / 2, 0, z + b * w / 2], [x + a * w / 2, hoch, z + b * w / 2], r));
+  for (let i = 0; i < n; i++) {
+    const y0 = hoch * i / n, y1 = hoch * (i + 1) / n;
+    for (let k = 0; k < 4; k++) {
+      const [a, b] = e[k], [c, d] = e[(k + 1) % 4];
+      T.push(sbStab([x + a * w / 2, y1, z + b * w / 2], [x + c * w / 2, y1, z + d * w / 2], r * 0.7));
+      T.push(sbStab([x + a * w / 2, y0, z + b * w / 2], [x + c * w / 2, y1, z + d * w / 2], r * 0.6));
+    }
+  }
+}
+SB_BAU.leinwand = (g, o) => {
+  const sk = o.skala || 1, B = (o.breite || 12) * sk, H = B * 9 / 16, unten = (o.unten ?? 3) * sk, top = unten + H + 0.5 * sk, T = [];
+  for (const s of [-1, 1]) sbFachwerkTurm(T, s * (B / 2 + 0.6 * sk), -0.2 * sk, top, 0.55 * sk, 0.045 * sk);
+  const x0 = -(B / 2 + 0.6 * sk), x1 = -x0, n = Math.max(2, Math.round((x1 - x0) / 1.2));
+  for (const [y, z] of [[top, -0.45 * sk], [top, 0.05 * sk], [top + 0.5 * sk, -0.2 * sk]]) T.push(sbStab([x0, y, z], [x1, y, z], 0.045 * sk));
+  for (let i = 0; i < n; i++) { const xa = x0 + (x1 - x0) * i / n, xb = x0 + (x1 - x0) * (i + 1) / n; T.push(sbStab([xa, top, -0.45 * sk], [xb, top + 0.5 * sk, -0.2 * sk], 0.03 * sk), sbStab([xa, top, 0.05 * sk], [xb, top + 0.5 * sk, -0.2 * sk], 0.03 * sk)); }
+  g.add(sbVerschmolzen(T, sbTM(o, 'haupt', { rau: 0.35, metall: 0.85 })));
+  g.add(sbVerschmolzen([sbTeil(new THREE.BoxGeometry(B + 0.5 * sk, H + 0.5 * sk, 0.5 * sk), 0, unten + H / 2, -0.2 * sk)], sbTM(o, 'rahmen', { rau: 0.6, metall: 0.3 })));
+  const eigen = o.tex && o.tex.bild;
+  const bm = sbTM(o, 'bild', { basic: true, map: eigen ? null : SB_LW.tex(), teilen: true });
+  if (!eigen) SB_LW.an = true;
+  const sch = new THREE.Mesh(new THREE.PlaneGeometry(B, H), bm); sch.position.set(0, unten + H / 2, 0.06 * sk); g.add(sch);
+  g.userData.kreise = [[x0, -0.2 * sk, 0.45 * sk, top], [x1, -0.2 * sk, 0.45 * sk, top]];
+};
+
+// Fenster und Türen: Breite entlang der Wand (lokal z), Tiefe quer (x). Sie rasten an Wänden ein.
+SB_BAU.fenster = (g, o) => {
+  const art = o.art || 'kreuz', B = o.breite || (art === 'schau' ? 3 : 1.2), H = o.hoehe || (art === 'schau' ? 2.2 : 1.4), d = 0.52, s = 0.1, S2 = sbStd2();
+  const T = [];
+  T.push(sbTeil(new THREE.BoxGeometry(d, s, B + 2 * s), 0, -s / 2, 0), sbTeil(new THREE.BoxGeometry(d, s, B + 2 * s), 0, H + s / 2, 0));
+  for (const z of [-1, 1]) T.push(sbTeil(new THREE.BoxGeometry(d, H, s), 0, H / 2, z * (B / 2 + s / 2)));
+  if (art === 'kreuz' || art === 'laeden') T.push(sbTeil(new THREE.BoxGeometry(d - 0.06, H, 0.07), 0, H / 2, 0), sbTeil(new THREE.BoxGeometry(d - 0.06, 0.07, B), 0, H * 0.64, 0));
+  if (art === 'sprossen') { for (const z of [-B / 6, B / 6]) T.push(sbTeil(new THREE.BoxGeometry(d - 0.06, H, 0.05), 0, H / 2, z)); for (const y of [H / 3, H * 2 / 3]) T.push(sbTeil(new THREE.BoxGeometry(d - 0.06, 0.05, B), 0, y, 0)); }
+  g.add(sbVerschmolzen(T, sbTM(o, 'haupt', { rau: 0.55 })));
+  const P = new THREE.PlaneGeometry(B, H);
+  g.add(sbVerschmolzen([sbTeil(P, 0.215, H / 2, 0, 0, Math.PI / 2, 0), sbTeil(P, -0.215, H / 2, 0, 0, -Math.PI / 2, 0)], sbTM(o, 'glas', { map: S2.glas, rau: 0.1, metall: 0.3, leucht: '#16283a', li: 0.3 }), false));
+  if (art !== 'schau') g.add(sbVerschmolzen([sbTeil(new THREE.BoxGeometry(0.72, 0.07, B + 0.34), 0.06, -0.135, 0)], sbTM(o, 'bank', { rau: 0.7 })));
+  if (art === 'laeden') {
+    const L = [], lb = B / 2 + 0.06;
+    for (const z of [-1, 1]) L.push(sbTeil(new THREE.BoxGeometry(0.05, H + 0.1, lb), 0.3, H / 2, z * (B / 2 + s + lb / 2 + 0.02)));
+    g.add(sbVerschmolzen(L, sbTM(o, 'laeden', { map: S2.laden, rau: 0.8 })));
+  }
+};
+SB_BAU.tuer = (g, o) => {
+  const art = o.art || 'holz', S2 = sbStd2();
+  const B = o.breite || (art === 'garage' ? 2.6 : art === 'doppel' ? 2 : 1.1), H = o.hoehe || (art === 'garage' ? 2.3 : 2.2), d = 0.54, s = 0.12;
+  g.add(sbVerschmolzen([sbTeil(new THREE.BoxGeometry(d, s, B + 2 * s), 0, H + s / 2, 0), ...[-1, 1].map(z => sbTeil(new THREE.BoxGeometry(d, H, s), 0, H / 2, z * (B / 2 + s / 2)))], sbTM(o, 'haupt', { rau: 0.55 })));
+  const map = art === 'garage' ? S2.garage : art === 'glas' ? S2.tuerGlas : S2.tuer;
+  const fluegel = art === 'doppel' ? [-B / 4, B / 4] : [0], fb = B / fluegel.length - 0.02;
+  g.add(sbVerschmolzen(fluegel.map(z => sbTeil(new THREE.BoxGeometry(0.46, H - 0.02, fb), 0, (H - 0.02) / 2, z)), sbTM(o, 'blatt', { map, rau: 0.7 })));
+  if (art !== 'garage') {
+    const Gr = [], zs = art === 'doppel' ? [-0.12, 0.12] : [B / 2 - 0.16];
+    for (const z of zs) for (const x of [-1, 1]) Gr.push(sbTeil(new THREE.BoxGeometry(0.06, 0.04, 0.16), x * 0.27, 1.02, z), sbTeil(new THREE.SphereGeometry(0.035, 8, 6), x * 0.25, 1.02, z));
+    g.add(sbVerschmolzen(Gr, sbTM(o, 'griff', { rau: 0.25, metall: 0.9 }), false));
+  }
+  g.add(sbVerschmolzen([sbTeil(new THREE.BoxGeometry(0.8, 0.14, B + 0.4), 0.42, 0.07, 0)], sbTM(o, 'stufe', { map: S2.beton, rx: (B + 0.4) / 2, ry: 0.5, rau: 0.9 })));
+};
+
+// Dächer: Breite quer zum First (x), Tiefe entlang des Firsts (z); Unterkante = Mauerkrone
+function sbWalmFlaeche(a, b, H, y0) {
+  const tausch = b < a; if (tausch) [a, b] = [b, a];
+  const r = b - a, E = [[-a, y0, -b], [a, y0, -b], [a, y0, b], [-a, y0, b]], R1 = [0, H, -r], R2 = [0, H, r];
+  const dreiecke = [[E[1], E[2], R2, 0], [E[1], R2, R1, 0], [E[3], E[0], R1, 0], [E[3], R1, R2, 0], [E[0], E[1], R1, 1], [E[2], E[3], R2, 1]];
+  const pos = [], uv = [];
+  for (const [p, q, w, seite] of dreiecke) {
+    const n = new THREE.Vector3(...q).sub(new THREE.Vector3(...p)).cross(new THREE.Vector3(...w).sub(new THREE.Vector3(...p)));
+    let ecken = n.y < 0 ? [p, w, q] : [p, q, w];
+    if (tausch) ecken = [ecken[0], ecken[2], ecken[1]];   // Spiegeln (x↔z) dreht die Reihenfolge um
+    for (const [x, y, z] of ecken) { const X = tausch ? z : x, Z = tausch ? x : z; pos.push(X, y, Z); uv.push(seite ? x / 2.5 : z / 2.5, seite ? z / 2.5 : x / 2.5); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  return geo;
+}
+SB_BAU.dach = (g, o) => {
+  const S2 = sbStd2(), art = o.art || 'sattel', sk = o.skala || 1;
+  const B = (o.breite || 8) * sk, T = (o.tiefe || 10) * sk, u = (o.ueberstand ?? 0.5) * sk, dk = 0.18 * sk;
+  const H = (o.hoehe || (art === 'pult' ? 2 : 3)) * sk, Tg = T + 2 * u;
+  const ziegel = (ls) => sbTM(o, 'haupt', { map: S2.dach, rx: Tg / 2.5, ry: ls / 2.5, rau: 0.75 });
+  const giebelMat = () => sbTM(o, 'giebel', { map: S2.putz, rx: 0.5, ry: 0.5, rau: 0.9 });
+  const holz = sbTM(o, 'dachstuhl', { rau: 0.85 }), D = [];
+  const dreieck = pts => { const sh = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))); return new THREE.ExtrudeGeometry(sh, { depth: 0.3 * sk, bevelEnabled: false }); };
+  if (art === 'flach') {
+    const flaeche = sbTM(o, 'haupt', { map: S2.beton, rx: (B + 2 * u) / 3, ry: Tg / 3, rau: 0.95 });
+    g.add(sbVerschmolzen([sbTeil(new THREE.BoxGeometry(B + 2 * u, 0.35 * sk, Tg), 0, 0.175 * sk, 0)], flaeche));
+    const A = [], h = 0.5 * sk, t = 0.25 * sk;
+    for (const s of [-1, 1]) A.push(sbTeil(new THREE.BoxGeometry(B + 2 * u, h, t), 0, 0.35 * sk + h / 2, s * (Tg / 2 - t / 2)), sbTeil(new THREE.BoxGeometry(t, h, Tg - 2 * t), s * (B / 2 + u - t / 2), 0.35 * sk + h / 2, 0));
+    g.add(sbVerschmolzen(A, sbTM(o, 'giebel', { map: S2.putz, rx: 2, ry: 0.3, rau: 0.9 })));
+    return;
+  }
+  if (art === 'walm') {
+    const tan = H / (B / 2), a = B / 2 + u, b = T / 2 + u, y0 = -u * tan;
+    const m = new THREE.Mesh(sbWalmFlaeche(a, b, H, y0), sbTM(o, 'haupt', { map: S2.dach, rau: 0.75, beide: true }));
+    m.castShadow = m.receiveShadow = true; g.add(m);
+    for (const s of [-1, 1]) D.push(sbTeil(new THREE.BoxGeometry(0.06 * sk, 0.26 * sk, 2 * b), s * (a + 0.02 * sk), y0 - 0.1 * sk, 0), sbTeil(new THREE.BoxGeometry(2 * a, 0.26 * sk, 0.06 * sk), 0, y0 - 0.1 * sk, s * (b + 0.02 * sk)));
+    g.add(sbVerschmolzen(D, holz));
+    return;
+  }
+  if (art === 'pult') {
+    const th = Math.atan2(H, B), tan = H / B, ls = (B + 2 * u) / Math.cos(th);
+    g.add(sbVerschmolzen([sbTeil(new THREE.BoxGeometry(Tg, dk, ls), Math.sin(th) * dk / 2, H / 2 + Math.cos(th) * dk / 2, 0, th, Math.PI / 2, 0, 'YXZ')], ziegel(ls)));
+    const G = [];
+    for (const z of [T / 2 - 0.3 * sk, -T / 2]) G.push(sbTeil(dreieck([[-B / 2, 0], [B / 2, 0], [-B / 2, H]]), 0, 0, z));
+    G.push(sbTeil(new THREE.BoxGeometry(0.3 * sk, H, T), -B / 2 + 0.15 * sk, H / 2, 0));
+    g.add(sbVerschmolzen(G, giebelMat()));
+    const yAn = x => H / 2 - x * tan;
+    for (let z = -Tg / 2 + 0.3; z <= Tg / 2 - 0.2; z += 0.9 * sk) for (const [x0, x1] of [[B / 2 - 0.2, B / 2 + u], [-B / 2 - u, -B / 2 + 0.2]]) { const xc = (x0 + x1) / 2; D.push(sbTeil(new THREE.BoxGeometry((x1 - x0) / Math.cos(th), 0.16 * sk, 0.1 * sk), xc, yAn(xc) - 0.1 * sk, z, 0, 0, -th)); }
+    for (const x of [-B / 2 - u, B / 2 + u]) D.push(sbTeil(new THREE.BoxGeometry(0.06 * sk, 0.28 * sk, Tg), x, yAn(x) - 0.08 * sk, 0));
+    for (const x of [-B / 2 + 0.3, 0, B / 2 - 0.3]) D.push(sbTeil(new THREE.BoxGeometry(0.2 * sk, 0.24 * sk, Tg + 0.3 * sk), x, yAn(x) - 0.2 * sk, 0));
+    g.add(sbVerschmolzen(D, holz));
+    return;
+  }
+  // Satteldach
+  const th = Math.atan2(H, B / 2), tan = H / (B / 2), a = B / 2 + u, ls = a / Math.cos(th);
+  const cx = a / 2 + Math.sin(th) * dk / 2, cy = H - (a / 2) * tan + Math.cos(th) * dk / 2;
+  g.add(sbVerschmolzen([sbTeil(new THREE.BoxGeometry(Tg, dk, ls), cx, cy, 0, th, Math.PI / 2, 0, 'YXZ'), sbTeil(new THREE.BoxGeometry(Tg, dk, ls), -cx, cy, 0, -th, Math.PI / 2, 0, 'YXZ')], ziegel(ls)));
+  g.add(sbVerschmolzen([sbTeil(new THREE.BoxGeometry(0.34 * sk, 0.24 * sk, Tg + 0.1 * sk), 0, H + 0.14 * sk, 0)], sbTM(o, 'first', { rau: 0.7 })));
+  g.add(sbVerschmolzen([-1, 1].map(s => sbTeil(dreieck([[-B / 2, 0], [B / 2, 0], [0, H]]), 0, 0, s > 0 ? T / 2 - 0.3 * sk : -T / 2)), giebelMat()));
+  const yAn = x => H - Math.abs(x) * tan;
+  for (let z = -Tg / 2 + 0.3; z <= Tg / 2 - 0.2; z += 0.9 * sk) for (const s of [-1, 1]) { const x0 = B / 2 - 0.2, x1 = a, xc = s * (x0 + x1) / 2; D.push(sbTeil(new THREE.BoxGeometry((x1 - x0) / Math.cos(th), 0.16 * sk, 0.1 * sk), xc, yAn(xc) - 0.1 * sk, z, 0, 0, -s * th)); }
+  for (const s of [-1, 1]) D.push(sbTeil(new THREE.BoxGeometry(0.06 * sk, 0.28 * sk, Tg), s * (a + 0.02 * sk), yAn(a) - 0.08 * sk, 0));
+  for (const x of [0, -B / 4, B / 4]) D.push(sbTeil(new THREE.BoxGeometry(0.2 * sk, 0.24 * sk, Tg + 0.3 * sk), x, yAn(x) - 0.2 * sk, 0));
+  g.add(sbVerschmolzen(D, holz));
+};
+
+// Tunnel: Hufeisen-Röhre mit Portalen und Lampen; die Straße läuft lokal entlang z
+function sbTunnelForm(W, H, hw, t, rechteckOben) {
+  const s = new THREE.Shape(), n = 24, ry = H - hw, rx = W / 2;
+  s.moveTo(-rx - t, 0);
+  if (rechteckOben == null) { s.lineTo(-rx - t, hw); for (let i = 0; i <= n; i++) { const a = Math.PI - Math.PI * i / n; s.lineTo(Math.cos(a) * (rx + t), hw + Math.sin(a) * (ry + t)); } }
+  else { s.lineTo(-rx - t, H + rechteckOben); s.lineTo(rx + t, H + rechteckOben); }
+  s.lineTo(rx + t, 0); s.lineTo(rx, 0); s.lineTo(rx, hw);
+  for (let i = 0; i <= n; i++) { const a = Math.PI * i / n; s.lineTo(Math.cos(a) * rx, hw + Math.sin(a) * ry); }
+  s.lineTo(-rx, 0); s.closePath();
+  return s;
+}
+SB_BAU.tunnel = (g, o) => {
+  const sk = o.skala || 1, W = (o.breite || SB_BREITE + 6) * sk, H = (o.hoehe || 10) * sk, L = (o.laenge || 30) * sk, hw = H * 0.35, t = 1.5 * sk;
+  const roehre = new THREE.ExtrudeGeometry(sbTunnelForm(W, H, hw, t), { depth: L, bevelEnabled: false, curveSegments: 1 });
+  roehre.translate(0, 0, -L / 2);
+  const m = new THREE.Mesh(roehre, sbTM(o, 'haupt', { map: sbStd2().beton, rx: 0.25, ry: 0.25, rau: 0.95, beide: true }));
+  m.castShadow = m.receiveShadow = true; g.add(m);
+  const P = [], tiefe = 1.4 * sk, oben = 2.5 * sk;
+  for (const z of [L / 2 - 0.3 * sk, -L / 2 - tiefe + 0.3 * sk]) {
+    P.push(sbTeil(new THREE.ExtrudeGeometry(sbTunnelForm(W, H, hw, 3 * sk, oben), { depth: tiefe, bevelEnabled: false, curveSegments: 1 }), 0, 0, z));
+    P.push(sbTeil(new THREE.BoxGeometry(W + 7 * sk, 0.6 * sk, tiefe + 0.5 * sk), 0, H + oben + 0.3 * sk, z + tiefe / 2));
+  }
+  g.add(sbVerschmolzen(P, sbTM(o, 'portal', { map: sbStd2().stein, rx: 0.3, ry: 0.3, rau: 0.95 })));
+  const Lm = [];
+  for (let z = -L / 2 + 2.5 * sk; z < L / 2 - 1; z += 5 * sk) {
+    Lm.push(sbTeil(new THREE.BoxGeometry(0.5 * sk, 0.12 * sk, 2.2 * sk), 0, H - 0.1 * sk, z));
+    for (const s of [-1, 1]) Lm.push(sbTeil(new THREE.BoxGeometry(0.12 * sk, 0.25 * sk, 1.4 * sk), s * (W / 2 - 0.07 * sk), hw * 0.8, z));
+  }
+  if (Lm.length) g.add(sbVerschmolzen(Lm, sbTM(o, 'licht', { basic: true }), false));
+  const r = W / 2, e = W / 2 + 3 * sk;
+  g.userData.waende = [[-r, -L / 2, -r, L / 2, H], [r, -L / 2, r, L / 2, H], [-e, L / 2, -r, L / 2, H], [r, L / 2, e, L / 2, H], [-e, -L / 2, -r, -L / 2, H], [r, -L / 2, e, -L / 2, H]];
+};
+
+// Brücke: befahrbar, mit Auffahrten; die Straße läuft lokal entlang z
+function sbBrueckeMasse(o) {
+  const sk = o.skala || 1, B = (o.breite || SB_BREITE + 4) * sk, L = (o.laenge || 40) * sk, Hd = (o.hoehe || 6) * sk;
+  return { sk, B, L, Hd, R: (o.rampe || (o.hoehe || 6) * 3.5) * sk };
+}
+SB_BAU.bruecke = (g, o) => {
+  const art = o.art || 'beton', S = sbStandard(), S2 = sbStd2(), { sk, B, L, Hd, R } = sbBrueckeMasse(o);
+  const rd = 1.4 * sk, phi = Math.atan2(Hd, R), ls = Math.hypot(Hd, R), Lg = L + 2 * R, gx = B / 2 - 0.25 * sk;
+  const fahrbahn = (len) => sbTM(o, 'haupt', { map: S.asphalt, rx: 1, ry: len / 12, rau: 0.9 });
+  const randMat = (len) => sbTM(o, 'rand', { map: S.curb, rx: 1, ry: len / 4, rau: 0.8 });
+  const Pl = new THREE.PlaneGeometry(B - 2 * rd - 0.6 * sk, 1);
+  // Fahrbahn (Mitte und Auffahrten) + Randsteine
+  const flaeche = (len, y, z, kipp) => { const p = new THREE.PlaneGeometry(B - 2 * rd - 0.6 * sk, len); return sbTeil(p, 0, y, z, -Math.PI / 2 + kipp, 0, 0); };
+  g.add(sbVerschmolzen([flaeche(L, Hd + 0.03, 0, 0)], fahrbahn(L)));
+  g.add(sbVerschmolzen([flaeche(ls, Hd / 2 + 0.03, L / 2 + R / 2, phi), flaeche(ls, Hd / 2 + 0.03, -L / 2 - R / 2, -phi)], fahrbahn(ls)));
+  const RS = [];
+  for (const s of [-1, 1]) {
+    const x = s * (B / 2 - 0.3 * sk - rd / 2), p = new THREE.PlaneGeometry(rd, 1);
+    RS.push(sbTeil(new THREE.PlaneGeometry(rd, L), x, Hd + 0.05, 0, -Math.PI / 2, 0, 0));
+    RS.push(sbTeil(new THREE.PlaneGeometry(rd, ls), x, Hd / 2 + 0.05, L / 2 + R / 2, -Math.PI / 2 + phi, 0, 0), sbTeil(new THREE.PlaneGeometry(rd, ls), x, Hd / 2 + 0.05, -L / 2 - R / 2, -Math.PI / 2 - phi, 0, 0));
+  }
+  g.add(sbVerschmolzen(RS, randMat(L), false));
+  // Auffahrten (Keil)
+  const keil = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0, Hd), new THREE.Vector2(R, 0)]);
+  const kg = new THREE.ExtrudeGeometry(keil, { depth: B, bevelEnabled: false });
+  g.add(sbVerschmolzen([sbTeil(kg, B / 2, 0, L / 2, 0, -Math.PI / 2, 0), sbTeil(kg, -B / 2, 0, -L / 2, 0, Math.PI / 2, 0)], sbTM(o, 'rampe', { map: art === 'stein' ? S2.stein : S2.beton, rx: 0.25, ry: 0.25, rau: 0.95 })));
+  // Geländer / Brüstung (Mitte und Auffahrten)
+  const G = [];
+  if (art === 'stein') {
+    for (const s of [-1, 1]) {
+      G.push(sbTeil(new THREE.BoxGeometry(0.5 * sk, 1.1 * sk, L + 0.5 * sk), s * gx, Hd + 0.55 * sk, 0));
+      for (const r of [1, -1]) G.push(sbTeil(new THREE.BoxGeometry(0.5 * sk, 1.1 * sk, ls), s * gx, Hd / 2 + 0.55 * sk, r * (L / 2 + R / 2), r * phi, 0, 0));
+    }
+    g.add(sbVerschmolzen(G, sbTM(o, 'gelaender', { map: S2.stein, rx: L / 4, ry: 0.4, rau: 0.95 })));
+  } else {
+    const hoch = 1.1 * sk;
+    for (const s of [-1, 1]) {
+      const x = s * gx;
+      const zug = (z0, y0, z1, y1) => {
+        for (const h of [hoch, hoch * 0.55]) G.push(sbStab([x, y0 + h, z0], [x, y1 + h, z1], 0.05 * sk));
+        const n = Math.max(1, Math.round(Math.hypot(z1 - z0, y1 - y0) / (2 * sk)));
+        for (let i = 0; i <= n; i++) { const z = z0 + (z1 - z0) * i / n, y = y0 + (y1 - y0) * i / n; G.push(sbTeil(new THREE.BoxGeometry(0.08 * sk, hoch, 0.08 * sk), x, y + hoch / 2, z)); }
+      };
+      zug(-L / 2, Hd, L / 2, Hd); zug(L / 2, Hd, L / 2 + R, 0); zug(-L / 2 - R, 0, -L / 2, Hd);
+    }
+    g.add(sbVerschmolzen(G, sbTM(o, 'gelaender', { rau: 0.4, metall: 0.7 })));
+  }
+  // Unterbau
+  const kreise = [], waende = [];
+  if (art === 'stein') {
+    const n = Math.max(1, Math.round(L / (14 * sk))), pw = 2.4 * sk, s = new THREE.Shape();
+    s.moveTo(-L / 2, 0);
+    for (let i = 0; i < n; i++) {
+      const za = -L / 2 + L * i / n + (i ? pw / 2 : pw), zb = -L / 2 + L * (i + 1) / n - (i < n - 1 ? pw / 2 : pw);
+      const rx = (zb - za) / 2, ry = Math.min(rx, Math.max(1, Hd - 2.2 * sk)), sp = Math.max(0, Hd - 1.4 * sk - ry);
+      s.lineTo(za, 0); s.lineTo(za, sp);
+      for (let k = 0; k <= 16; k++) { const a = Math.PI - Math.PI * k / 16; s.lineTo(za + rx + Math.cos(a) * rx, sp + Math.sin(a) * ry); }
+      s.lineTo(zb, 0);
+      const zp = -L / 2 + L * i / n;
+      waende.push([-B / 2, zp - (i ? pw / 2 : 0), B / 2, zp - (i ? pw / 2 : 0), 0, Hd], [-B / 2, zp + (i ? pw / 2 : pw), B / 2, zp + (i ? pw / 2 : pw), 0, Hd]);
+    }
+    waende.push([-B / 2, L / 2, B / 2, L / 2, 0, Hd], [-B / 2, L / 2 - pw, B / 2, L / 2 - pw, 0, Hd]);
+    s.lineTo(L / 2, 0); s.lineTo(L / 2, Hd); s.lineTo(-L / 2, Hd); s.closePath();
+    const koerper = new THREE.ExtrudeGeometry(s, { depth: B, bevelEnabled: false, curveSegments: 1 });
+    g.add(sbVerschmolzen([sbTeil(koerper, B / 2, 0, 0, 0, -Math.PI / 2, 0)], sbTM(o, 'pfeiler', { map: S2.stein, rx: 0.3, ry: 0.3, rau: 0.95 })));
+  } else {
+    const dicke = 1.2 * sk, Tr = [], Pf = [];
+    Tr.push(sbTeil(new THREE.BoxGeometry(B, dicke, L), 0, Hd - dicke / 2, 0));
+    for (const s of [-1, 1]) Tr.push(sbTeil(new THREE.BoxGeometry(0.4 * sk, 0.5 * sk, L), s * (B / 2 - 0.2 * sk), Hd + 0.25 * sk - 0.2 * sk, 0));
+    const n = art === 'stahl' ? (L > 50 * sk ? 2 : 1) : Math.max(1, Math.round(L / (16 * sk)));
+    for (let i = 0; i <= n; i++) {
+      const z = -L / 2 + L * i / n + (i === 0 ? 1.2 * sk : i === n ? -1.2 * sk : 0);
+      Tr.push(sbTeil(new THREE.BoxGeometry(B - 2 * sk, 0.9 * sk, 1.8 * sk), 0, Hd - dicke - 0.45 * sk, z));
+      for (const s of [-1, 1]) { const x = s * (B / 2 - 3.5 * sk); Pf.push(sbTeil(new THREE.CylinderGeometry(0.9 * sk, 1.05 * sk, Hd - dicke - 0.9 * sk, 14), x, (Hd - dicke - 0.9 * sk) / 2, z)); kreise.push([x, z, 1.05 * sk, Hd - dicke]); }
+    }
+    g.add(sbVerschmolzen(Tr, sbTM(o, 'traeger', art === 'stahl' ? { rau: 0.45, metall: 0.7 } : { map: S2.beton, rx: L / 4, ry: 0.5, rau: 0.9 })));
+    g.add(sbVerschmolzen(Pf, sbTM(o, 'pfeiler', { map: S2.beton, rx: 1.5, ry: Hd / 4, rau: 0.95 })));
+    if (art === 'stahl') {
+      const F = [], fh = 5 * sk, n2 = Math.max(2, Math.round(L / (5 * sk)));
+      for (const s of [-1, 1]) {
+        const x = s * (B / 2 + 0.1 * sk), y0 = Hd + 0.1 * sk, y1 = Hd + fh;
+        F.push(sbStab([x, y0, -L / 2], [x, y0, L / 2], 0.16 * sk, 6), sbStab([x, y1, -L / 2 + L / n2], [x, y1, L / 2 - L / n2], 0.16 * sk, 6));
+        for (let i = 0; i < n2; i++) {
+          const za = -L / 2 + L * i / n2, zb = -L / 2 + L * (i + 1) / n2;
+          if (i === 0) F.push(sbStab([x, y0, za], [x, y1, zb], 0.14 * sk, 6));
+          else if (i === n2 - 1) F.push(sbStab([x, y1, za], [x, y0, zb], 0.14 * sk, 6));
+          else F.push(sbStab([x, y1, za], [x, y0, (za + zb) / 2], 0.1 * sk, 6), sbStab([x, y0, (za + zb) / 2], [x, y1, zb], 0.1 * sk, 6), sbStab([x, y0, za], [x, y1, za], 0.09 * sk, 6));
+        }
+      }
+      for (let i = 1; i < n2; i++) { const z = -L / 2 + L * i / n2; F.push(sbStab([-B / 2 - 0.1 * sk, Hd + fh, z], [B / 2 + 0.1 * sk, Hd + fh, z], 0.09 * sk, 6)); }
+      g.add(sbVerschmolzen(F, sbTM(o, 'bogen', { rau: 0.45, metall: 0.6 })));
+    }
+  }
+  // Fahrphysik: Fläche mit Auffahrten, Geländer als Wände, Pfeiler als Hindernisse
+  g.userData.flaeche = (lx, lz) => {
+    if (Math.abs(lx) > B / 2) return null;
+    const a = Math.abs(lz);
+    if (a <= L / 2) return Hd + 0.03;
+    if (a <= L / 2 + R) return Math.max(0.03, Hd * (1 - (a - L / 2) / R) + 0.03);
+    return null;
+  };
+  for (const s of [-1, 1]) {
+    const x = s * gx;
+    waende.push([x, -L / 2, x, L / 2, Hd - 0.3 * sk, Hd + 1.1 * sk]);
+    for (let i = 0; i < 4; i++) for (const r of [1, -1]) {
+      const za = r * (L / 2 + R * i / 4), zb = r * (L / 2 + R * (i + 1) / 4), ya = Hd * (1 - i / 4), yb = Hd * (1 - (i + 1) / 4);
+      waende.push([x, za, x, zb, Math.max(0, yb - 0.3 * sk), ya + 1.1 * sk]);
+    }
+  }
+  g.userData.waende = waende; g.userData.kreise = kreise;
+  g.userData.karte = { P: [[0, -L / 2 - R], [0, L / 2 + R]], b: B };
+};
+
+// ---------- Katalog (unten): Kategorien mit Vorschaubildern ----------
+const SB_KATEGORIEN = [['strecke', '🛣️ Strecke'], ['bauwerke', '🌉 Brücken & Tunnel'], ['begrenzung', '🚧 Begrenzung'], ['gebaeude', '🏠 Häuser'], ['natur', '🌳 Natur'], ['deko', '💡 Deko & Licht'], ['eigene', '📦 Eigene Modelle']];
+const SB_KATALOG = [
+  ['strecke', 'pfad', '', 'Straße ziehen'], ['strecke', 'gerade', '', 'Gerade'], ['strecke', 'kurve', '', 'Kurve'], ['strecke', 'start', '', 'Start / Ziel'], ['strecke', 'turbo', '', 'Turbo-Feld'],
+  ['strecke', 'itemreihe', '', 'Item-Kisten (Reihe)'], ['strecke', 'itemkiste', '', 'Item-Kiste'], ['strecke', 'boden', '', 'Bodenplatte'],
+  ['bauwerke', 'bruecke', 'beton', 'Betonbrücke'], ['bauwerke', 'bruecke', 'stein', 'Steinbrücke'], ['bauwerke', 'bruecke', 'stahl', 'Stahlbrücke'], ['bauwerke', 'tunnel', '', 'Tunnel'], ['bauwerke', 'block', '', 'Block'],
+  ['begrenzung', 'wand', 'leitplanke', 'Leitplanke'], ['begrenzung', 'wand', 'bande', 'Betonbande'], ['begrenzung', 'wand', 'reifen', 'Reifenwand'], ['begrenzung', 'wand', 'zaun', 'Holzzaun'], ['begrenzung', 'wand', 'gitter', 'Gitterzaun'], ['begrenzung', 'wand', 'hecke', 'Hecke'], ['begrenzung', 'kegel', '', 'Pylone'], ['begrenzung', 'reifen', '', 'Reifenstapel'],
+  ['gebaeude', 'wand', 'putz', 'Hauswand (Putz)'], ['gebaeude', 'wand', 'ziegel', 'Ziegelwand'], ['gebaeude', 'wand', 'stein', 'Steinmauer'], ['gebaeude', 'wand', 'holz', 'Holzwand'], ['gebaeude', 'wand', '', 'Wand (einfach)'],
+  ['gebaeude', 'fenster', 'kreuz', 'Fenster'], ['gebaeude', 'fenster', 'sprossen', 'Sprossenfenster'], ['gebaeude', 'fenster', 'laeden', 'Fenster mit Läden'], ['gebaeude', 'fenster', 'schau', 'Schaufenster'],
+  ['gebaeude', 'tuer', 'holz', 'Haustür'], ['gebaeude', 'tuer', 'glas', 'Glastür'], ['gebaeude', 'tuer', 'doppel', 'Doppeltür'], ['gebaeude', 'tuer', 'garage', 'Garagentor'],
+  ['gebaeude', 'dach', 'sattel', 'Satteldach'], ['gebaeude', 'dach', 'walm', 'Walmdach'], ['gebaeude', 'dach', 'pult', 'Pultdach'], ['gebaeude', 'dach', 'flach', 'Flachdach'],
+  ['natur', 'huegel', '', 'Hügel / Gelände'], ['natur', 'see', '', 'See'], ['natur', 'baum', 'laub', 'Laubbaum'], ['natur', 'baum', 'tanne', 'Tanne'], ['natur', 'baum', 'palme', 'Palme'], ['natur', 'baum', 'birke', 'Birke'], ['natur', 'baum', 'kirsche', 'Kirschbaum'], ['natur', 'baum', 'busch', 'Busch'],
+  ['deko', 'laterne', 'klassisch', 'Laterne'], ['deko', 'laterne', 'modern', 'Straßenlaterne'], ['deko', 'laterne', 'doppel', 'Doppel-Laterne'], ['deko', 'plakat', 'aufsteller', 'Plakat'], ['deko', 'plakat', 'gross', 'Großplakat'], ['deko', 'leinwand', '', 'Videoleinwand']
+].map(([kat, typ, art, name]) => ({ id: typ + ':' + art, kat, typ, art, name }));
+const SB_ARTEN = {
+  wand: Object.entries(SB_WANDART).map(([k, v]) => [k, v.name]),
+  fenster: [['kreuz', 'Fenster mit Kreuz'], ['sprossen', 'Sprossenfenster'], ['einfach', 'Fenster ohne Sprossen'], ['laeden', 'Fenster mit Läden'], ['schau', 'Schaufenster']],
+  tuer: [['holz', 'Haustür'], ['glas', 'Glastür'], ['doppel', 'Doppeltür'], ['garage', 'Garagentor']],
+  dach: [['sattel', 'Satteldach'], ['walm', 'Walmdach'], ['pult', 'Pultdach'], ['flach', 'Flachdach']],
+  bruecke: [['beton', 'Betonbrücke'], ['stein', 'Steinbrücke (Bögen)'], ['stahl', 'Stahlbrücke (Fachwerk)']],
+  baum: [['laub', 'Laubbaum'], ['tanne', 'Tanne'], ['palme', 'Palme'], ['birke', 'Birke'], ['kirsche', 'Kirschbaum'], ['busch', 'Busch']],
+  laterne: [['klassisch', 'Laterne (klassisch)'], ['modern', 'Straßenlaterne'], ['doppel', 'Doppel-Laterne']],
+  plakat: [['aufsteller', 'Plakat-Aufsteller'], ['gross', 'Großplakat auf Mast']]
+};
+// Maße, die man im Seitenfeld einstellen kann: [Schlüssel, Name, Standard, Schritt]
+function sbMasse(o) {
+  const a = o.art || '';
+  switch (o.typ) {
+    case 'fenster': return [['breite', 'Breite (m)', a === 'schau' ? 3 : 1.2, 0.1], ['hoehe', 'Höhe (m)', a === 'schau' ? 2.2 : 1.4, 0.1]];
+    case 'tuer': return [['breite', 'Breite (m)', a === 'garage' ? 2.6 : a === 'doppel' ? 2 : 1.1, 0.1], ['hoehe', 'Höhe (m)', a === 'garage' ? 2.3 : 2.2, 0.1]];
+    case 'dach': return [['breite', 'Breite quer zum First (m)', 8, 0.5], ['tiefe', 'Länge entlang des Firsts (m)', 10, 0.5], ...(a === 'flach' ? [] : [['hoehe', 'Dachhöhe (m)', a === 'pult' ? 2 : 3, 0.25]]), ['ueberstand', 'Überstand (m)', 0.5, 0.1]];
+    case 'tunnel': return [['laenge', 'Länge (m)', 30, 2], ['breite', 'Innenbreite (m)', SB_BREITE + 6, 1], ['hoehe', 'Höhe (m)', 10, 0.5]];
+    case 'bruecke': return [['laenge', 'Länge der Brücke (m)', 40, 2], ['breite', 'Breite (m)', SB_BREITE + 4, 1], ['hoehe', 'Höhe der Fahrbahn (m)', 6, 0.5], ['rampe', 'Länge je Auffahrt (m)', (o.hoehe || 6) * 3.5, 1]];
+    case 'plakat': return [['breite', 'Breite (m)', a === 'gross' ? 10 : 6, 0.5], ['hoehe', 'Höhe (m)', a === 'gross' ? 5 : 3, 0.5]];
+    case 'leinwand': return [['breite', 'Breite (m)', 12, 0.5], ['unten', 'Abstand zum Boden (m)', 3, 0.5]];
+  }
+  return [];
+}
+const SB_SKALIERBAR = new Set(['block', 'kegel', 'reifen', 'boden', 'modell', 'laterne', 'baum', 'plakat', 'leinwand', 'bruecke', 'tunnel', 'dach']);
 
 // ---------- Editor-Zustand ----------
 const SB = { scene: null, cam: null, ziel: new THREE.Vector3(0, 0, 0), theta: 0.8, phi: 1.0, dist: 90, strecke: null, obj: new Map(), auswahl: null, werkzeug: '', wandStart: null, ziehen: null, raster: 1, kamera: null, markierung: null, vorschauWand: null };
@@ -4900,6 +5824,7 @@ function sbZuruecksetzen() {
 // ---------- Auswahl ----------
 function sbAuswahl(o) {
   SB.auswahl = o;
+  if (typeof sbHoverWeg === 'function') sbHoverWeg();
   sbMarkieren();
   if (!$('#sbUi').classList.contains('hide')) sbPanel(o ? 'objekt' : SB.tab || 'objekt');
 }
@@ -4974,10 +5899,11 @@ function sbAndocken(o, immer) {
     if (!best || d < best.d) best = { d, px, pz, tx: dx / Math.sqrt(l2), tz: dz / Math.sqrt(l2), b };
   }
   if (!best || (!immer && best.d > best.b / 2 + 20)) return false;
-  const umgedreht = o.gedreht ? -1 : 1;
+  const umgedreht = o.gedreht && o.typ !== 'tunnel' && o.typ !== 'bruecke' ? -1 : 1;
   let r = THREE.MathUtils.radToDeg(Math.atan2(best.tx * umgedreht, best.tz * umgedreht));
   let nx = best.px, nz = best.pz;
   if (o.typ === 'start') o.breite = best.b;
+  else if (o.typ === 'tunnel' || o.typ === 'bruecke') o.breite = Math.round((best.b + (o.typ === 'tunnel' ? 6 : 4)) / (o.skala || 1) * 10) / 10;
   else {   // Turbo-Feld: seitliche Lage behalten, aber auf der Fahrbahn
     const ox = o.x - best.px, oz = o.z - best.pz, d = Math.hypot(ox, oz), maxD = Math.max(0, best.b / 2 - 3);
     const f = d > maxD ? maxD / d : 1; nx += ox * f; nz += oz * f;
@@ -5004,7 +5930,7 @@ function sbTurboSetzen(p) {
 // Teil auswählen → dann dort setzen, wo man mit der Maus hinklickt (Vorschau folgt der Maus)
 function sbPlatziere(typ, extra = {}, p = null) {
   if (typ === 'start' || typ === 'turbo') { sbWerkzeug(typ); sbPanel('objekt'); return; }
-  if (typ === 'wand' || typ === 'pfad' || typ === 'huegel') { sbWerkzeug(typ); sbPanel('objekt'); return; }
+  if (typ === 'wand' || typ === 'pfad' || typ === 'huegel') { SB.wandArt = typ === 'wand' ? (extra.art || '') : SB.wandArt; sbWerkzeug(typ); sbPanel('objekt'); return; }
   // Straßenteil bei ausgewähltem Straßenteil: direkt hinten anhängen (kein Klick nötig)
   const anhaengen = !p && STRASSE.has(typ) && SB.auswahl && STRASSE.has(SB.auswahl.typ);
   if (!p && !anhaengen) { SB.setzen = { typ, extra }; sbWerkzeug('setzen'); return; }
@@ -5016,7 +5942,8 @@ function sbPlatziere(typ, extra = {}, p = null) {
     SB.strecke.objekte.push(o); sbHinzu(o); sbAuswahl(o); sbSpeichern();
     return;
   }
-  const o = { id: sbId('o'), typ, x: sbRaster(p.x), y: 0, z: sbRaster(p.z), dreh: 0, ...extra };
+  const o = { id: sbId('o'), typ, x: p.fest ? p.x : sbRaster(p.x), y: 0, z: p.fest ? p.z : sbRaster(p.z), dreh: 0, ...extra };
+  if (typ === 'dach' && !p.fest && !sbDachAnpassen(o, o.x, o.z)) o.y = SB.strecke.wandHoehe || 4;
   if (typ === 'gerade') o.laenge = 30;
   if (typ === 'kurve') { o.winkel = 90; o.radius = 36; o.rechts = false; }
   // Straßenteil direkt an das gewählte Straßenteil anhängen
@@ -5026,7 +5953,8 @@ function sbPlatziere(typ, extra = {}, p = null) {
   SB.strecke.objekte.push(o);
   sbHinzu(o);
   sbAuswahl(o);
-  sbSpeichern();
+  if ((typ === 'tunnel' || typ === 'bruecke') && sbAndocken(o)) sage(typ === 'tunnel' ? 'Tunnel über die Straße gesetzt.' : 'Brücke auf die Straße gesetzt – die Auffahrten liegen auf der Straße.', 3);
+  else sbSpeichern();
 }
 function sbAusgangWelt(o) {
   const a = sbAusgangLokal(o), t = deg(o.dreh || 0);
@@ -5120,7 +6048,7 @@ function sbKopieren() {
 // Größe des ausgewählten Objekts mit + / - ändern (Modelle, Blöcke, Pylonen, Reifen, Platten)
 function sbSkalieren(f) {
   const o = SB.auswahl;
-  if (!o || !['block', 'kegel', 'reifen', 'boden', 'modell'].includes(o.typ)) return;
+  if (!o || !SB_SKALIERBAR.has(o.typ)) return;
   o.skala = Math.round(klemm((o.skala || 1) * f, 0.05, 50) * 100) / 100;
   sbNeuBauen(o); sbSpeichern(); sbPanel('objekt');
 }
@@ -5146,29 +6074,203 @@ function sbWerkzeug(w) {
   if (w !== 'setzen') SB.setzen = null;
   if (SB.vorschauWand) { SB.scene.remove(SB.vorschauWand); SB.vorschauWand = null; }
   if (SB.geist) { SB.scene.remove(SB.geist); SB.geist = null; }
-  const aktiv = w === 'setzen' ? SB.setzen : null;
-  document.querySelectorAll('#sbPalette button').forEach(b => b.classList.toggle('an', !!w && (aktiv ? (b.dataset.typ === aktiv.typ && !aktiv.extra.modell) || (!!aktiv.extra.modell && (b.dataset.modell || b.dataset.platzModell) === aktiv.extra.modell) : b.dataset.typ === w)));
-  if (w === 'setzen') {   // durchsichtige Vorschau, die der Maus folgt
-    const v = { id: 'vorschau', typ: SB.setzen.typ, x: 0, y: 0, z: 0, dreh: 0, ...SB.setzen.extra };
-    if (v.typ === 'see') v.radius = 20;
-    if (v.typ === 'gerade') v.laenge = 30;
-    if (v.typ === 'kurve') { v.winkel = 90; v.radius = 36; }
-    try {
-      SB.geist = sbBaue(v, SB.strecke);
-      SB.geist.traverse(m => { if (m.material) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.5; m.material.depthWrite = false; } });
-      SB.geist.visible = false; SB.scene.add(SB.geist);
-    } catch (e) { SB.geist = null; }
-  }
+  SB.geistFuss = null; SB.geistKey = null;
+  if (!w) SB.katAktiv = null;
+  sbHoverWeg();
+  canvas.style.cursor = w ? 'crosshair' : '';
+  if (w === 'setzen') sbGeistBauen(SB.setzen.typ === 'dach' ? { y: SB.strecke.wandHoehe || 4 } : null);   // durchsichtige Vorschau, die der Maus folgt
+  sbKatAnzeigen();
   $('#sbHinweis').textContent = w === 'wand' ? 'Wand ziehen: Startpunkt anklicken, dann Endpunkt – weitere Klicks setzen die Wand fort. Esc oder Rechtsklick beendet.'
     : w === 'huegel' ? 'Gelände formen: mit gedrückter linker Maustaste malen. Art, Größe und Stärke des Pinsels rechts einstellen. Esc oder Rechtsklick beendet.'
     : w === 'start' ? 'Start / Ziel: auf die Straße klicken – das Tor dockt dort quer zur Fahrbahn an, in Zeichenrichtung der Straße. Esc oder Rechtsklick bricht ab.'
-    : w === 'setzen' ? 'Klick dorthin, wo das Teil hin soll – weitere Klicks setzen weitere. Esc oder Rechtsklick beendet.'
+    : w === 'setzen' ? (SB.setzen && (SB.setzen.typ === 'fenster' || SB.setzen.typ === 'tuer') ? 'Fahr mit der Maus an eine Hauswand – das Teil rastet grün in der Wand ein. Klick setzt es, weitere Klicks setzen weitere. Q / E drehen · Esc oder Rechtsklick beendet.'
+      : SB.setzen && SB.setzen.typ === 'dach' ? 'Fahr mit der Maus über ein Haus aus Wänden – das Dach passt sich von selbst an (grün). Klick setzt es. Esc oder Rechtsklick beendet.'
+      : 'Klick dorthin, wo das Teil hin soll – weitere Klicks setzen weitere. Q / E drehen (R: 90°) · Esc oder Rechtsklick beendet.')
     : w === 'turbo' ? 'Turbo-Feld: auf die Straße klicken – es legt sich auf die Fahrbahn und zeigt in Fahrtrichtung. Weitere Klicks setzen weitere Felder. Esc oder Rechtsklick beendet.'
     : w === 'pfad' ? 'Straße ziehen: klicken oder mit gedrückter Maustaste ziehen – die Straße folgt der Maus und macht Kurven von selbst. In der Nähe des grünen Startpunkts dockt sie an und schließt die Runde. Esc oder Rechtsklick beendet.' : SB_HILFE;
 }
 
 // ---------- Maus & Tastatur im Editor ----------
-const SB_HILFE = 'Rechte Maustaste: Kamera drehen · Mittlere Maustaste oder Shift + Rechts: verschieben · Mausrad: Zoom · Linksklick: auswählen und ziehen · Q / E: drehen (Shift: 90°) · + / −: Größe · Entf: löschen · Strg+D: kopieren · Strg+Z: zurück · Strg+Y: vor · Esc: abbrechen';
+// ---------- Katalog-Leiste, Vorschaubilder, Einrasten (Aufbau-Stil) ----------
+Object.assign(SB_NAMEN, { laterne: 'Laterne', baum: 'Baum', plakat: 'Plakat', leinwand: 'Videoleinwand', fenster: 'Fenster', tuer: 'Tür', dach: 'Dach', tunnel: 'Tunnel', bruecke: 'Brücke' });
+const SB_KATVOR = { 'fenster:kreuz': { y: 1 }, 'fenster:sprossen': { y: 1 }, 'fenster:laeden': { y: 1 }, 'fenster:schau': { y: 0.35 } };
+const sbKatBilder = new Map();
+let sbKatR = null;
+function sbKatBeispiel(e) {
+  const o = { id: 'katalog-' + e.id, typ: e.typ, x: 0, y: 0, z: 0, dreh: 0 };
+  if (e.art) o.art = e.art;
+  if (e.typ === 'pfad') Object.assign(o, { punkte: [[-14, -10], [0, 6], [14, -4], [24, 10]], breite: SB_BREITE });
+  if (e.typ === 'wand') Object.assign(o, { x2: 0, z2: (SB_WANDART[e.art || ''] || {}).niedrig ? 6 : 5 });
+  if (e.typ === 'gerade') o.laenge = 30;
+  if (e.typ === 'kurve') Object.assign(o, { winkel: 90, radius: 36 });
+  if (e.typ === 'see') o.radius = 20;
+  return o;
+}
+function sbKatBild(e) {
+  if (e.typ === 'huegel' || e.typ === 'modell') return Promise.resolve('');
+  if (sbKatBilder.has(e.id)) return sbKatBilder.get(e.id);
+  const p = new Promise(res => setTimeout(() => {
+    try {
+      if (!sbKatR) {
+        const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+        r.setSize(184, 138); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping;
+        const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x556070, 1.8));
+        const l = new THREE.DirectionalLight(0xffffff, 2.4); l.position.set(3, 5, 4); sc.add(l);
+        sbKatR = { r, sc, cam: new THREE.PerspectiveCamera(32, 4 / 3, 0.05, 4000) };
+      }
+      const g = sbBaue(sbKatBeispiel(e), { objekte: [], wandHoehe: 4 });
+      g.position.set(0, 0, 0);
+      g.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2 || 1;
+      const richt = new THREE.Vector3(1.2, 0.8, 1.4).normalize();
+      sbKatR.cam.position.copy(c).addScaledVector(richt, r * 2.35);
+      sbKatR.cam.near = r * 0.05; sbKatR.cam.far = r * 20; sbKatR.cam.updateProjectionMatrix(); sbKatR.cam.lookAt(c);
+      sbKatR.sc.add(g); sbKatR.r.render(sbKatR.sc, sbKatR.cam); sbKatR.sc.remove(g);
+      res(sbKatR.r.domElement.toDataURL('image/png'));
+    } catch (err) { console.warn('Vorschaubild', e.id, err); res(''); }
+  }, 0));
+  sbKatBilder.set(e.id, p);
+  return p;
+}
+function sbKatEintraege(kat) {
+  return kat === 'eigene' ? sbBib().modelle.map(m => ({ id: 'modell:' + m.id, typ: 'modell', modell: m.id, name: m.name })) : SB_KATALOG.filter(e => e.kat === kat);
+}
+function sbKatalog() {
+  const el = $('#sbPalette'), kat = SB.kat || 'strecke', liste = sbKatEintraege(kat);
+  el.innerHTML = `<div class="sbKats">${SB_KATEGORIEN.map(([k, n]) => `<button data-kat="${k}" class="${k === kat ? 'an' : ''}">${n}</button>`).join('')}</div>
+    <div class="sbKacheln">${liste.map(e => `<button class="sbKachel" data-k="${esc(e.id)}" title="${esc(e.name)}"><span class="bild">${e.typ === 'huegel' ? '⛰️' : e.typ === 'modell' ? '📦' : ''}</span><span class="name">${esc(e.name)}</span></button>`).join('') || '<p class="sbLeer">Noch keine eigenen Modelle – GLB-Dateien lädst du im Reiter „Bibliothek“ hoch.</p>'}</div>`;
+  el.querySelectorAll('.sbKachel').forEach(b => { const e = liste.find(x => x.id === b.dataset.k); if (e) sbKatBild(e).then(url => { if (url) b.querySelector('.bild').style.backgroundImage = `url(${url})`; }); });
+  sbKatAnzeigen();
+}
+function sbKatAnzeigen() { document.querySelectorAll('#sbPalette .sbKachel').forEach(b => b.classList.toggle('an', !!SB.werkzeug && b.dataset.k === SB.katAktiv)); }
+function sbKatalogWahl(id) {
+  if (SB.katAktiv === id && SB.werkzeug) { sbWerkzeug(''); sbPanel('objekt'); return; }   // nochmal klicken = fertig
+  const e = id.startsWith('modell:') ? { typ: 'modell', modell: id.slice(7) } : SB_KATALOG.find(x => x.id === id);
+  if (!e) return;
+  SB.setzenDreh = 0;
+  const extra = e.typ === 'modell' ? { modell: e.modell, skala: 1 } : { ...(e.art ? { art: e.art } : {}), ...(SB_KATVOR[id] || {}) };
+  SB.katAktiv = id;
+  sbPlatziere(e.typ, extra);
+  SB.katAktiv = SB.werkzeug ? id : null;
+  sbKatAnzeigen();
+}
+// Nächste Wand (für Fenster und Türen): Punkt auf der Wand, auf 0,5 m entlang der Wand eingerastet
+function sbNaechsteWand(x, z, max) {
+  let best = null;
+  for (const o of SB.strecke.objekte) {
+    if (o.typ !== 'wand' || (SB_WANDART[o.art || ''] || {}).niedrig) continue;
+    const ax = o.x, az = o.z, bx = o.x2 ?? o.x, bz = o.z2 ?? o.z + 4, dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+    if (l2 < 0.01) continue;
+    const L = Math.sqrt(l2), t = klemm(Math.round(((x - ax) * dx + (z - az) * dz) / L * 2) / 2 / L, 0, 1);
+    const px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz);
+    if (d < max && (!best || d < best.d)) best = { d, px, pz, dreh: Math.round(THREE.MathUtils.radToDeg(Math.atan2(dx, dz)) * 10) / 10, o };
+  }
+  return best;
+}
+// Zusammenhängende Hauswände (Ecken berühren sich)
+function sbWandGruppen() {
+  const W = SB.strecke.objekte.filter(o => o.typ === 'wand' && !(SB_WANDART[o.art || ''] || {}).niedrig);
+  const enden = o => [[o.x, o.z], [o.x2 ?? o.x, o.z2 ?? o.z + 4]];
+  const nr = new Map(); let n = 0;
+  for (const a of W) {
+    if (nr.has(a)) continue;
+    nr.set(a, n); const stapel = [a];
+    while (stapel.length) { const c = stapel.pop(); for (const b of W) if (!nr.has(b) && enden(c).some(p => enden(b).some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.8))) { nr.set(b, n); stapel.push(b); } }
+    n++;
+  }
+  const out = Array.from({ length: n }, () => []);
+  for (const [o, i] of nr) out[i].push(o);
+  return out;
+}
+// Dach auf das Haus unter (x, z) setzen: Größe, Drehung und Höhe von den Wänden übernehmen
+function sbDachAnpassen(o, x, z) {
+  let best = null;
+  for (const g of sbWandGruppen()) {
+    let lang = null, ll = 0;
+    for (const w of g) { const l = Math.hypot((w.x2 ?? w.x) - w.x, (w.z2 ?? w.z + 4) - w.z); if (l > ll) { ll = l; lang = w; } }
+    const a = Math.atan2((lang.x2 ?? lang.x) - lang.x, (lang.z2 ?? lang.z + 4) - lang.z), c = Math.cos(a), s = Math.sin(a);
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, h = 0;
+    for (const w of g) {
+      h = Math.max(h, sbWandHoehe(w, SB.strecke));
+      for (const [px, pz] of [[w.x, w.z], [w.x2 ?? w.x, w.z2 ?? w.z + 4]]) { const lx = px * c - pz * s, lz = px * s + pz * c; x0 = Math.min(x0, lx); x1 = Math.max(x1, lx); z0 = Math.min(z0, lz); z1 = Math.max(z1, lz); }
+    }
+    if (x1 - x0 < 1 || z1 - z0 < 1) continue;
+    const qx = x * c - z * s, qz = x * s + z * c;
+    if (qx < x0 - 1 || qx > x1 + 1 || qz < z0 - 1 || qz > z1 + 1) continue;
+    const fl = (x1 - x0) * (z1 - z0);
+    if (!best || fl < best.fl) best = { fl, a, x0, x1, z0, z1, h };
+  }
+  if (!best) return false;
+  const { a, x0, x1, z0, z1, h } = best, c = Math.cos(a), s = Math.sin(a), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, rund = v => Math.round(v * 100) / 100;
+  let br = x1 - x0 + 0.4, ti = z1 - z0 + 0.4, dreh = THREE.MathUtils.radToDeg(a);
+  if (br > ti && (o.art || 'sattel') !== 'pult') { [br, ti] = [ti, br]; dreh += 90; }
+  Object.assign(o, { x: rund(cx * c + cz * s), z: rund(-cx * s + cz * c), breite: rund(br), tiefe: rund(ti), dreh: rund(dreh % 360), y: h, skala: 1 });
+  return true;
+}
+// Wo das gewählte Teil beim Klick landen würde (Raster, Drehung, Einrasten an Wänden/Häusern)
+function sbSetzenLage(p) {
+  const z = SB.setzen, typ = z.typ, e = z.extra || {};
+  const l = { x: sbRaster(p.x), z: sbRaster(p.z), dreh: SB.setzenDreh || 0, frei: true, extra: null };
+  if (typ === 'fenster' || typ === 'tuer') {
+    const w = sbNaechsteWand(p.x, p.z, 2.5);
+    if (w) Object.assign(l, { x: w.px, z: w.pz, dreh: w.dreh, frei: false });
+  } else if (typ === 'dach') {
+    const t = { typ: 'dach', ...e };
+    if (sbDachAnpassen(t, p.x, p.z)) Object.assign(l, { x: t.x, z: t.z, dreh: t.dreh, frei: false, extra: { breite: t.breite, tiefe: t.tiefe, y: t.y } });
+    else l.extra = { y: SB.strecke.wandHoehe || 4 };
+  }
+  const y = (l.extra && l.extra.y != null ? l.extra.y : e.y) || 0;
+  l.y = sbHoehe(SB.strecke, l.x, l.z) + y;
+  return l;
+}
+// Durchsichtige Vorschau mit grünem Fußabdruck
+function sbGeistBauen(extra) {
+  if (SB.geist) { SB.scene.remove(SB.geist); SB.geist = null; }
+  const v = { id: 'vorschau', typ: SB.setzen.typ, x: 0, y: 0, z: 0, dreh: 0, ...SB.setzen.extra, ...(extra || {}) };
+  if (v.typ === 'see') v.radius = 20;
+  if (v.typ === 'gerade') v.laenge = 30;
+  if (v.typ === 'kurve') { v.winkel = 90; v.radius = 36; }
+  try {
+    const g = sbBaue(v, SB.strecke);
+    g.traverse(m => { if (m.material && !Array.isArray(m.material)) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.55; m.material.depthWrite = false; } });
+    g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(g);
+    if (isFinite(box.min.x)) {
+      const fuss = new THREE.Mesh(new THREE.PlaneGeometry(box.max.x - box.min.x + 0.6, box.max.z - box.min.z + 0.6), new THREE.MeshBasicMaterial({ color: 0x3ee07a, transparent: true, opacity: 0.28, depthWrite: false }));
+      fuss.rotation.x = -Math.PI / 2; fuss.position.set((box.min.x + box.max.x) / 2, -(v.y || 0) + 0.08, (box.min.z + box.max.z) / 2); fuss.renderOrder = 5;
+      g.add(fuss); SB.geistFuss = fuss;
+    }
+    g.visible = false; SB.geist = g; SB.geistKey = JSON.stringify(extra || {}); SB.scene.add(g);
+  } catch (e) { console.warn(e); SB.geist = null; }
+}
+function sbGeistFolgen(p) {
+  if (!SB.geist || !SB.setzen) return;
+  SB.geist.visible = !!p;
+  if (!p) return;
+  const l = sbSetzenLage(p);
+  if (SB.setzen.typ === 'dach' && JSON.stringify(l.extra || {}) !== SB.geistKey) sbGeistBauen(l.extra);
+  SB.geist.visible = true;
+  SB.geist.position.set(l.x, l.y, l.z); SB.geist.rotation.y = deg(l.dreh);
+  if (SB.geistFuss) SB.geistFuss.material.color.set(l.frei && ['fenster', 'tuer', 'dach'].includes(SB.setzen.typ) ? 0xffb020 : 0x3ee07a);
+}
+// Objekt unter der Maus hervorheben
+let sbHoverZeit = 0;
+function sbHoverWeg() { if (SB.hover) { SB.scene.remove(SB.hover); SB.hover = null; } SB.hoverG = null; }
+function sbHover(e) {
+  const jetzt = performance.now();
+  if (jetzt - sbHoverZeit < 70) return;
+  sbHoverZeit = jetzt;
+  sbStrahl(e);
+  const t = sbRay.intersectObjects([...SB.obj.values()], true)[0];
+  let g = t && t.object; while (g && !g.userData.obj) g = g.parent;
+  if (g && SB.auswahl && g.userData.obj === SB.auswahl) g = null;
+  canvas.style.cursor = g ? 'pointer' : '';
+  if ((SB.hoverG || null) === (g || null)) return;
+  sbHoverWeg();
+  if (g) { SB.hoverG = g; SB.hover = new THREE.BoxHelper(g, 0xffffff); SB.hover.material.transparent = true; SB.hover.material.opacity = 0.5; SB.scene.add(SB.hover); }
+}
+
+const SB_HILFE = 'Unten ein Teil aus dem Katalog wählen und in die Welt klicken · Rechte Maustaste: Kamera drehen · Mittlere Maustaste oder Shift + Rechts: verschieben · WASD: Kamera fahren · Mausrad: Zoom · Linksklick: auswählen und ziehen · Q / E: drehen (R: 90°) · + / −: Größe · Entf: löschen · Strg+D: kopieren · Strg+Z: zurück · Strg+Y: vor · Esc: abbrechen';
 const sbRay = new THREE.Raycaster();
 function sbStrahl(e) { const r = canvas.getBoundingClientRect(); sbRay.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), SB.cam); }
 function sbBodenPunkt(e) { sbStrahl(e); return sbRay.ray.intersectPlane(new THREE.Plane(UP, 0), new THREE.Vector3()); }
@@ -5198,7 +6300,7 @@ canvas.addEventListener('pointerdown', e => {
   if (SB.werkzeug === 'turbo') { if (p) sbTurboSetzen(p); return; }
   if (SB.werkzeug === 'setzen') {
     const q = sbGelaendePunkt(e), z = SB.setzen;
-    if (q && z) { sbPlatziere(z.typ, z.extra, q); SB.setzen = z; SB.werkzeug = 'setzen'; }
+    if (q && z) { const l = sbSetzenLage(q); sbPlatziere(z.typ, { ...z.extra, dreh: l.dreh, ...(l.extra || {}) }, { x: l.x, z: l.z, fest: true }); SB.setzen = z; SB.werkzeug = 'setzen'; }
     return;
   }
   if (SB.werkzeug === 'pfad') {
@@ -5218,7 +6320,7 @@ canvas.addEventListener('pointerdown', e => {
     if (!p) return;
     const q = { x: sbRaster(p.x), z: sbRaster(p.z) };
     if (SB.wandStart) {
-      const o = { id: sbId('o'), typ: 'wand', x: SB.wandStart.x, z: SB.wandStart.z, x2: q.x, z2: q.z, y: 0 };
+      const o = { id: sbId('o'), typ: 'wand', x: SB.wandStart.x, z: SB.wandStart.z, x2: q.x, z2: q.z, y: 0, ...(SB.wandArt ? { art: SB.wandArt } : {}) };
       if (Math.hypot(o.x2 - o.x, o.z2 - o.z) > 0.3) { SB.strecke.objekte.push(o); sbHinzu(o); sbSpeichern(); }
     }
     SB.wandStart = q;
@@ -5277,11 +6379,8 @@ canvas.addEventListener('pointermove', e => {
     if (SB.werkzeug === 'pfad') sbPfadVorschau(p);
   }
   if (sbMaus && sbMaus.art === 'pinsel') { const p = sbGelaendePunkt(e); if (p) sbPinsel(p); return; }
-  if (SB.werkzeug === 'setzen' && SB.geist) {
-    const p = sbGelaendePunkt(e);
-    SB.geist.visible = !!p;
-    if (p) SB.geist.position.set(sbRaster(p.x), sbHoehe(SB.strecke, p.x, p.z), sbRaster(p.z));
-  }
+  if (SB.werkzeug === 'setzen' && SB.geist) sbGeistFolgen(sbGelaendePunkt(e));
+  if (!SB.werkzeug && !sbMaus) sbHover(e);
   if (SB.werkzeug === 'huegel') {
     const p = sbGelaendePunkt(e);
     if (SB.vorschauWand) SB.scene.remove(SB.vorschauWand);
@@ -5296,8 +6395,8 @@ canvas.addEventListener('pointermove', e => {
     const p = sbBodenPunkt(e);
     if (p) {
       if (SB.vorschauWand) SB.scene.remove(SB.vorschauWand);
-      SB.vorschauWand = sbBaue({ typ: 'wand', x: SB.wandStart.x, z: SB.wandStart.z, x2: sbRaster(p.x), z2: sbRaster(p.z), farbe: '#ffd21a' }, SB.strecke);
-      SB.vorschauWand.traverse(o => { if (o.material) { o.material.transparent = true; o.material.opacity = 0.5; } });
+      SB.vorschauWand = sbBaue({ id: 'vorschau', typ: 'wand', x: SB.wandStart.x, z: SB.wandStart.z, x2: sbRaster(p.x), z2: sbRaster(p.z), ...(SB.wandArt ? { art: SB.wandArt } : { farbe: '#ffd21a' }) }, SB.strecke);
+      SB.vorschauWand.traverse(o => { if (o.material && !Array.isArray(o.material)) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.6; o.material.depthWrite = false; } });
       SB.scene.add(SB.vorschauWand);
     }
   }
@@ -5323,7 +6422,7 @@ canvas.addEventListener('pointermove', e => {
 });
 canvas.addEventListener('pointerup', () => {
   if (zustand !== 'baukasten' || !sbMaus) return;
-  if (sbMaus.art === 'ziehen' && sbMaus.bewegt && SB.auswahl && (SB.auswahl.typ === 'start' || SB.auswahl.typ === 'turbo')) { if (!sbAndocken(SB.auswahl)) sbNeuBauen(SB.auswahl); }
+  if (sbMaus.art === 'ziehen' && sbMaus.bewegt && SB.auswahl && ['start', 'turbo', 'tunnel', 'bruecke'].includes(SB.auswahl.typ)) { if (!sbAndocken(SB.auswahl)) sbNeuBauen(SB.auswahl); }
   if ((sbMaus.art === 'ziehen' || sbMaus.art === 'griff') && sbMaus.bewegt) { sbSpeichern(); sbPanel('objekt'); }
   if (sbMaus.art === 'pfadziehen') sbSpeichern();
   if (sbMaus.art === 'pinsel') { sbGelaendeNeu(); sbSpeichern(); }
@@ -5337,7 +6436,13 @@ canvas.addEventListener('wheel', e => {
 function sbTaste(e) {
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); sbVerlaufSchritt(e.shiftKey); return; }
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') { e.preventDefault(); sbVerlaufSchritt(true); return; }
-  if (e.code === 'Escape') { if (SB.werkzeug) sbWerkzeug(''); else sbAuswahl(null); }
+  if (SB.werkzeug === 'setzen' && ['KeyQ', 'KeyE', 'KeyR'].includes(e.code)) {
+    SB.setzenDreh = ((SB.setzenDreh || 0) + (e.code === 'KeyE' ? -1 : 1) * (e.shiftKey || e.code === 'KeyR' ? 90 : 15) + 360) % 360;
+    if (SB.geist) SB.geist.rotation.y = deg(SB.setzenDreh);
+    return;
+  }
+  if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) { sbDrehen(90); return; }
+  if (e.code === 'Escape') { if (SB.werkzeug) { sbWerkzeug(''); sbPanel('objekt'); } else sbAuswahl(null); }
   else if (e.code === 'Delete' || e.code === 'Backspace') sbLoeschen();
   else if (e.code === 'KeyQ') sbDrehen(e.shiftKey ? 90 : 15);
   else if (e.code === 'KeyE') sbDrehen(e.shiftKey ? -90 : -15);
@@ -5360,6 +6465,7 @@ function sbSchritt(dt) {
   const l = SB.scene.getObjectByName('umgebung');
   if (l) { const sonne = l.children.find(c => c.isDirectionalLight); if (sonne) { sonne.position.set(SB.ziel.x + 60, 120, SB.ziel.z + 40); sonne.target.position.copy(SB.ziel); } }
   if (SB.markierung) SB.markierung.update();
+  if (SB.hover) SB.hover.update();
 }
 
 // ---------- Seitenleiste ----------
@@ -5381,8 +6487,11 @@ function sbPanel(tab) {
   }
   if (tab === 'objekt') {
     if (!o) { p.innerHTML = `<p class="sbLeer">Nichts ausgewählt. Links ein Teil wählen oder ein Objekt anklicken.<br><br>Tipp: Ist ein Straßenteil ausgewählt, wird das nächste Straßenteil direkt an sein Ende gehängt.</p>`; return; }
-    let h = `<h4>${esc(SB_NAMEN[o.typ] || o.typ)}</h4><div class="sbZeile">${sbFeld('X', sbZahl('x', o.x, 0.5))}${sbFeld('Z', sbZahl('z', o.z, 0.5))}</div>`;
-    if (o.typ === 'wand') h += `<div class="sbZeile">${sbFeld('Ende X', sbZahl('x2', o.x2, 0.5))}${sbFeld('Ende Z', sbZahl('z2', o.z2, 0.5))}</div>${sbFeld('Höhe (m)', sbZahl('hoehe', o.hoehe || s.wandHoehe || 4, 0.5))}`;
+    const artName = SB_ARTEN[o.typ] && (SB_ARTEN[o.typ].find(a => a[0] === (o.art || (o.typ === 'wand' ? '' : SB_ARTEN[o.typ][0][0]))) || [])[1];
+    let h = `<h4>${esc(artName || SB_NAMEN[o.typ] || o.typ)}</h4>`;
+    if (SB_ARTEN[o.typ]) h += sbFeld('Art', `<select data-o="art">${SB_ARTEN[o.typ].map(([k, n]) => `<option value="${esc(k)}" ${(o.art || (o.typ === 'wand' ? '' : SB_ARTEN[o.typ][0][0])) === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`);
+    h += `<div class="sbZeile">${sbFeld('X', sbZahl('x', o.x, 0.5))}${sbFeld('Z', sbZahl('z', o.z, 0.5))}</div>`;
+    if (o.typ === 'wand') h += `<div class="sbZeile">${sbFeld('Ende X', sbZahl('x2', o.x2, 0.5))}${sbFeld('Ende Z', sbZahl('z2', o.z2, 0.5))}</div>${sbFeld('Höhe (m)', sbZahl('hoehe', sbWandHoehe(o, s), 0.1))}`;
     else h += `<div class="sbZeile">${sbFeld('Drehung (°)', sbZahl('dreh', o.dreh, 15))}${sbFeld('Höhe Y', sbZahl('y', o.y, 0.25))}</div>`;
     if (o.typ !== 'wand' && o.typ !== 'pfad' && o.typ !== 'see') h += `<div class="sbKnoepfe"><button data-akt="drehen" data-grad="15" title="Q">⟲ 15°</button><button data-akt="drehen" data-grad="-15" title="E">⟳ 15°</button><button data-akt="drehen" data-grad="90">↻ 90°</button></div>`;
     if (o.typ === 'turbo') h += `<div class="sbKnoepfe"><button data-akt="andocken">An Straße ausrichten</button><button data-akt="drehen" data-grad="180">Richtung umdrehen</button></div><p class="sbLeer">Zum Versetzen ziehen – beim Loslassen legt es sich wieder auf die Straße und richtet sich aus.</p>`;
@@ -5391,11 +6500,22 @@ function sbPanel(tab) {
     if (o.typ === 'see') h += `<div class="sbZeile">${sbFeld('Radius (m)', sbZahl('radius', o.radius || 20, 1))}${sbFeld('Wasserhöhe', sbZahl('wasser', o.wasser || 0, 0.25))}</div><div class="sbKnoepfe"><button data-akt="seeaus">Mulde neu ausheben</button></div>`;
     if (o.typ === 'pfad') h += `<div class="sbKnoepfe"><button data-akt="pfadgelaende">Gelände an Straße anpassen</button></div>${sbFeld('Straßenbreite (m)', sbZahl('breite', o.breite || SB_BREITE, 1))}<label class="sbFeld sbCheck"><input type="checkbox" data-o="geschlossen" ${o.geschlossen ? 'checked' : ''}> Runde geschlossen</label><p class="sbLeer">${(o.punkte || []).length} Punkte – gelbe Kugeln ziehen, um die Straße zu formen (grün = Start).</p><div class="sbKnoepfe"><button data-akt="pfadweiter">Weiterzeichnen</button><button data-akt="pfadpunkt">Letzten Punkt entfernen</button></div>`;
     if (o.typ === 'kurve') h += `<div class="sbZeile">${sbFeld('Winkel (°)', sbZahl('winkel', o.winkel || 90, 15))}${sbFeld('Radius (m)', sbZahl('radius', o.radius || 36, 2))}</div>${sbFeld('Richtung', `<select data-o="rechts"><option value="">links</option><option value="1" ${o.rechts ? 'selected' : ''}>rechts</option></select>`)}`;
-    if (['block', 'kegel', 'reifen', 'boden', 'modell'].includes(o.typ)) h += sbFeld('Größe', sbZahl('skala', o.skala || 1, 0.1));
+    const masse = sbMasse(o);
+    if (masse.length) h += `<div class="sbZeile">${masse.map(([k, n, std, st]) => sbFeld(n, sbZahl(k, o[k] ?? std, st))).join('')}</div>`;
+    if (SB_SKALIERBAR.has(o.typ)) h += sbFeld('Größe (alles zusammen, + / −)', sbZahl('skala', o.skala || 1, 0.1));
+    if (o.typ === 'laterne') h += `<label class="sbFeld sbCheck"><input type="checkbox" data-o="licht" ${o.licht !== false ? 'checked' : ''}> Licht an</label>`;
+    if (o.typ === 'plakat') h += `<label class="sbFeld sbCheck"><input type="checkbox" data-o="beidseitig" ${o.beidseitig ? 'checked' : ''}> Plakat auf beiden Seiten</label>`;
+    if (o.typ === 'dach') h += `<div class="sbKnoepfe"><button data-akt="dachhaus">Auf das Haus darunter setzen</button></div>`;
+    if (o.typ === 'tunnel' || o.typ === 'bruecke') h += `<div class="sbKnoepfe"><button data-akt="andocken">Auf die Straße setzen</button></div><p class="sbLeer">${o.typ === 'bruecke' ? 'Die Brücke ist befahrbar: über die Auffahrten hoch und drüber, unten durch geht es zwischen den Pfeilern.' : 'Zum Versetzen ziehen – beim Loslassen setzt sich der Tunnel wieder mittig auf die Straße.'}</p>`;
+    const teile = sbTeile(o);
+    if (teile) h += `<h4>Bauteile</h4><p class="sbLeer">Jedes Teil bekommt seine eigene Farbe und Textur (Bilder und Videos lädst du unter „Bibliothek“ hoch). Mit Textur gilt deren Farbe.</p>` + teile.map(t => {
+      const farbe = (t.k === 'haupt' ? o.farbe : o.farb && o.farb[t.k]) || t.f, tex = (t.k === 'haupt' ? o.textur : o.tex && o.tex[t.k]) || '';
+      return `<div class="sbTeil"><span>${esc(t.l)}</span><div class="sbTeilWahl"><input type="color" data-teilf="${t.k}" value="${esc(farbe)}" title="Farbe">${sbTexWahl(`data-teilt="${t.k}"`, tex, '– Standard –')}</div></div>`;
+    }).join('');
     if (o.typ !== 'see' && o.typ !== 'pfad' && o.typ !== 'wand') h = h.replace('Höhe Y', 'Höhe über Boden');
-    if (['block', 'kegel', 'boden', 'wand'].includes(o.typ)) h += sbFeld('Farbe', `<input type="color" data-o="farbe" value="${esc(o.farbe || (o.typ === 'kegel' ? '#ff7a1a' : o.typ === 'wand' ? '#b9b2a6' : o.typ === 'boden' ? (PLATTEN_FARBE[o.untergrund] || '#9a9a9a') : '#8a6a4a'))}">`);
+    if (['block', 'kegel', 'boden'].includes(o.typ)) h += sbFeld('Farbe', `<input type="color" data-o="farbe" value="${esc(o.farbe || (o.typ === 'kegel' ? '#ff7a1a' : o.typ === 'wand' ? '#b9b2a6' : o.typ === 'boden' ? (PLATTEN_FARBE[o.untergrund] || '#9a9a9a') : '#8a6a4a'))}">`);
     if (o.typ === 'boden') h += sbFeld('Untergrund (fährt sich so)', `<select data-o="untergrund">${PLATTEN_ART.map(([k, n]) => `<option value="${k}" ${(o.untergrund || '') === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`);
-    if (['block', 'boden', 'wand', 'gerade', 'kurve', 'pfad'].includes(o.typ)) h += sbFeld('Textur', sbTexWahl('data-o="textur"', o.textur || ''));
+    if (['block', 'boden', 'gerade', 'kurve', 'pfad'].includes(o.typ)) h += sbFeld('Textur', sbTexWahl('data-o="textur"', o.textur || ''));
     if (o.typ === 'modell') h += sbFeld('Modell', `<select data-o="modell">${sbBib().modelle.map(m => `<option value="${esc(m.id)}" ${m.id === o.modell ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>`);
     h += `<div class="sbKnoepfe"><button data-akt="kopie">Kopieren</button><button data-akt="loeschen" class="rot">Löschen</button></div>`;
     p.innerHTML = h;
@@ -5413,7 +6533,7 @@ function sbPanel(tab) {
       <p class="sbLeer">Himmel und Texturen lädst du unter „Bibliothek“ hoch.</p>`;
   } else if (tab === 'bib') {
     const b = sbBib();
-    p.innerHTML = `<h4>Texturen (Bilder)</h4><label class="btn">+ Bilder hinzufügen<input type="file" accept="image/*" multiple data-bib="tex" hidden></label>
+    p.innerHTML = `<h4>Texturen (Bilder und Videos)</h4><label class="btn">+ Bilder oder Videos hinzufügen<input type="file" accept="image/*,video/mp4,video/webm" multiple data-bib="tex" hidden></label><p class="sbLeer">Videos laufen stumm in Schleife – z. B. auf der Videoleinwand oder einem Plakat.</p>
       <ul class="sbListe">${b.texturen.map(t => `<li><input data-bibname="tex:${esc(t.id)}" value="${esc(t.name)}"><button data-bibweg="tex:${esc(t.id)}" title="Löschen">✕</button></li>`).join('') || '<li class="sbLeer">noch keine</li>'}</ul>
       <h4>Modelle (GLB)</h4><label class="btn">+ GLB-Modelle hinzufügen<input type="file" accept=".glb,model/gltf-binary" multiple data-bib="glb" hidden></label>
       <ul class="sbListe">${b.modelle.map(m => `<li><input data-bibname="glb:${esc(m.id)}" value="${esc(m.name)}"><button data-platz-modell="${esc(m.id)}" title="In die Strecke setzen">Setzen</button><button data-bibweg="glb:${esc(m.id)}" title="Löschen">✕</button></li>`).join('') || '<li class="sbLeer">noch keine</li>'}</ul>`;
@@ -5438,17 +6558,26 @@ function sbPanel(tab) {
 }
 function sbStreckenListe() {
   $('#sbStrecke').innerHTML = sbStrecken().map(s => `<option value="${esc(s.id)}" ${s === SB.strecke ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
-  $('#sbPalette').innerHTML = SB_PALETTE.map(([t, n]) => `<button data-typ="${t}">${esc(n)}</button>`).join('') +
-    (sbBib().modelle.length ? '<div class="sbTrenner">Modelle</div>' + sbBib().modelle.map(m => `<button data-modell="${esc(m.id)}">${esc(m.name)}</button>`).join('') : '');
+  sbKatalog();
 }
 function sbWertLesen(el) { return el.type === 'checkbox' ? el.checked : el.type === 'number' ? (parseFloat(el.value) || 0) : el.value; }
 $('#sbUi').addEventListener('change', async e => {
   const el = e.target, s = SB.strecke;
   if (el.id === 'sbStrecke') { sbLade(sbStrecken().find(x => x.id === el.value)); sbPanel(SB.tab); return; }
+  if ((el.dataset.teilf || el.dataset.teilt) && SB.auswahl) {
+    const o = SB.auswahl, k = el.dataset.teilf || el.dataset.teilt;
+    if (el.dataset.teilf) { if (k === 'haupt') o.farbe = el.value; else (o.farb = o.farb || {})[k] = el.value; }
+    else if (k === 'haupt') { if (el.value) o.textur = el.value; else delete o.textur; }
+    else { o.tex = o.tex || {}; if (el.value) o.tex[k] = el.value; else delete o.tex[k]; }
+    sbNeuBauen(o); sbSpeichern(); return;
+  }
   if (el.dataset.o && SB.auswahl) {
     const o = SB.auswahl, k = el.dataset.o;
     o[k] = k === 'rechts' ? !!el.value : sbWertLesen(el);
-    sbNeuBauen(o); sbSpeichern(); return;
+    if (k === 'art' && o.typ === 'wand' && !el.value) delete o.art;
+    sbNeuBauen(o); sbSpeichern();
+    if (k === 'art') sbPanel('objekt');
+    return;
   }
   if (el.dataset.s) {
     s[el.dataset.s] = sbWertLesen(el);
@@ -5464,7 +6593,7 @@ $('#sbUi').addEventListener('change', async e => {
     for (const f of el.files) {
       const id = sbId(art === 'tex' ? 't' : 'm');
       await dbSet(`lib:${art}:${id}`, { blob: f, name: f.name });
-      (art === 'tex' ? b.texturen : b.modelle).push({ id, name: f.name.replace(/\.[^.]+$/, '').slice(0, 40) });
+      (art === 'tex' ? b.texturen : b.modelle).push({ id, name: (f.type.startsWith('video') ? '🎬 ' : '') + f.name.replace(/\.[^.]+$/, '').slice(0, 40) });
     }
     sbSpeichern(); sbStreckenListe(); sbPanel('bib'); return;
   }
@@ -5510,6 +6639,9 @@ $('#sbUi').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.tab) sbPanel(b.dataset.tab);
+  else if (b.dataset.kat) { SB.kat = b.dataset.kat; sbKatalog(); }
+  else if (b.dataset.k) sbKatalogWahl(b.dataset.k);
+  else if (b.dataset.akt === 'dachhaus' && SB.auswahl) { const o = SB.auswahl; if (sbDachAnpassen(o, o.x, o.z)) { sbNeuBauen(o); sbSpeichern(); sbPanel('objekt'); sage('Dach sitzt auf dem Haus.', 2); } else sage('Unter dem Dach steht kein Haus aus Wänden – zieh es erst über die Wände.', 3); }
   else if (b.dataset.typ) sbPlatziere(b.dataset.typ);
   else if (b.dataset.modell || b.dataset.platzModell) sbPlatziere('modell', { modell: b.dataset.modell || b.dataset.platzModell, skala: 1 });
   else if (b.dataset.akt === 'loeschen') sbLoeschen();
@@ -5559,7 +6691,7 @@ $('#sbOeffnen').addEventListener('click', sbOeffnen);
 canvas.addEventListener('contextmenu', e => { if (zustand === 'baukasten') e.preventDefault(); });
 
 // ================= Spielpaket =================
-const ZIELPFAD = { podest: 'assets/podest', schildNeu: 'assets/schild-neues-spiel', schildEinst: 'assets/schild-einstellungen', lobbyHintergrund: 'assets/lobby-hintergrund', rennmusik: 'assets/rennmusik', lobbymusik: 'assets/lobbymusik', controllerBild: 'assets/controller', intro: 'assets/intro', logo: 'assets/logo', titelbild: 'assets/hintergrund', figur: 'assets/figur', musik: 'assets/musik' };
+const ZIELPFAD = { radioBild: 'assets/radio-bild', podest: 'assets/podest', schildNeu: 'assets/schild-neues-spiel', schildEinst: 'assets/schild-einstellungen', lobbyHintergrund: 'assets/lobby-hintergrund', rennmusik: 'assets/rennmusik', lobbymusik: 'assets/lobbymusik', controllerBild: 'assets/controller', intro: 'assets/intro', logo: 'assets/logo', titelbild: 'assets/hintergrund', figur: 'assets/figur', musik: 'assets/musik' };
 function zielPfad(key, name) {
   const teile = (name || '').split('.');
   const ext = teile.length > 1 ? teile.pop().toLowerCase().replace(/[^a-z0-9]/g, '') : 'bin';
@@ -5570,6 +6702,7 @@ function zielPfad(key, name) {
   if (key.startsWith('raum-musik:')) return 'assets/raeume/' + key.slice(11) + '-musik.' + ext;
   if (key.startsWith('platz:')) return 'assets/platz/' + key.slice(6) + '.' + ext;
   if (key.startsWith('cup:')) return 'assets/cups/' + key.slice(4) + '.' + ext;
+  if (key.startsWith('radio:')) return 'assets/radio/' + key.slice(6).replace(/[^a-z0-9]/gi, '') + '.' + ext;
   if (key.startsWith('musik:')) return 'assets/musik-' + key.slice(6) + '.' + ext;
   if (key.startsWith('ton:')) return 'assets/toene/' + key.slice(4) + '.' + ext;
   return null;
@@ -5592,7 +6725,7 @@ async function sammleDateien() {
   if (!html.includes('<!DOCTYPE')) throw new Error('Spieldatei nicht lesbar');
   liste.push({ pfad: 'index.html', daten: new Blob([html], { type: 'text/html' }) });
   const dateien = {};
-  const schluessel = [...SLOTS.map(x => x[0]), ...Array.from({ length: FAHRER_ANZAHL }, (_, i) => 'fahrer:' + i), ...(C.bibliothek ? C.bibliothek.texturen.map(t => 'lib:tex:' + t.id).concat(C.bibliothek.modelle.map(m => 'lib:glb:' + m.id)) : []), ...C.raeume.flatMap(r => ['raum:' + r.id, 'raum-musik:' + r.id])];
+  const schluessel = [...SLOTS.map(x => x[0]), ...Array.from({ length: FAHRER_ANZAHL }, (_, i) => 'fahrer:' + i), ...(C.bibliothek ? C.bibliothek.texturen.map(t => 'lib:tex:' + t.id).concat(C.bibliothek.modelle.map(m => 'lib:glb:' + m.id)) : []), ...C.raeume.flatMap(r => ['raum:' + r.id, 'raum-musik:' + r.id]), ...radioDaten().lieder.map(l => 'radio:' + l.id)];
   for (const key of schluessel) {
     const e = await dbGet(key);
     let blob = e && e.blob, name = e && e.name;
