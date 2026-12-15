@@ -3952,6 +3952,9 @@ const UNTERGRUND = {
   halle: { name: 'Hallenboden', griff: 12, max: 1, zug: 1 },
   gras: { name: 'Gras', griff: 6, max: 0.55, zug: 0.7 },
   sand: { name: 'Sand', griff: 4, max: 0.45, zug: 0.55 },
+  erde: { name: 'Erde', griff: 7, max: 0.65, zug: 0.75 },
+  fels: { name: 'Gestein', griff: 9, max: 0.8, zug: 0.9 },
+  schnee: { name: 'Schnee', griff: 3, max: 0.6, zug: 0.6 },
   matsch: { name: 'Matsch', griff: 4.5, max: 0.38, zug: 0.5 },
   eis: { name: 'Eis', griff: 0.9, max: 1.05, zug: 0.45 },
   wasser: { name: 'Unter Wasser', griff: 7, max: 0.92, zug: 0.85 }
@@ -4081,6 +4084,7 @@ function tfBoden(W, s, x, z, yRef) {
   let y = sbHoehe(s, x, z), art = W.drinnen ? 'halle' : 'gras', wasser = null;
   const grenze = yRef + 0.7;
   for (const f of W.flaechen) { const r = f(x, z); if (r && r[0] <= grenze && r[0] >= y - 0.01) { y = r[0]; art = r[1]; } }
+  if (art === 'gras') art = bodenArt(s, x, z) || art;
   for (const see of W.seen) if (see.h > y && (x - see.x) ** 2 + (z - see.z) ** 2 < see.r * see.r) wasser = see.h;
   return { y, art, wasser };
 }
@@ -5176,6 +5180,7 @@ function sbUmgebung(sc, s, editor) {
   b.rotation.x = -Math.PI / 2; b.position.y = -0.05; b.receiveShadow = true; b.name = 'grund'; u.add(b);
   const gm = bm.clone();
   u.add(sbGelaendeMesh(s, gm));
+  bodenShader(gm, s);
   if (s.boden) { const w = s.bodenWdh || 60; sbTexAuf(bm, s.boden, w, w); sbTexAuf(gm, s.boden, w / 3, w / 3); }
   if (drinnen && s.decke && !editor) {
     const d = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), new THREE.MeshStandardMaterial({ color: 0x2a2730, side: THREE.DoubleSide }));
@@ -6213,7 +6218,109 @@ function sbBewuchsPanel(p) {
     <div class="sbKnoepfe"><button data-akt="bewallesweg" class="rot">Alles Gras & alle Blumen entfernen</button><button data-akt="pinselfertig">Fertig</button></div>`;
 }
 
-$('#sbInhalt').addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.bewwert) { SB.bewuchs[el.dataset.bewwert] = +el.value; SB.bewRaster = null; if (el.dataset.bewwert === 'radius') { const l = $('#bewRadius'); if (l) l.textContent = el.value; } } });
+$('#sbInhalt').addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.bodenwert) { SB.boden[el.dataset.bodenwert] = +el.value; if (el.dataset.bodenwert === 'radius') { const l = $('#bodenRadius'); if (l) l.textContent = el.value; } } if (el.dataset && el.dataset.bewwert) { SB.bewuchs[el.dataset.bewwert] = +el.value; SB.bewRaster = null; if (el.dataset.bewwert === 'radius') { const l = $('#bewRadius'); if (l) l.textContent = el.value; } } });
+
+// ---------- Boden-Pinsel: Geländefarbe (Erde, Sand, Gestein, Schnee) mit weichen Übergängen ----------
+// Gewichte in einer 256×256-Karte (R = Erde, G = Sand, B = Gestein, A = Schnee) über das ganze Gelände.
+// Gespeichert kompakt (Lauflängen) in strecke.bodenFarben. Beim Fahren bestimmt die stärkste Schicht den Untergrund.
+const BODEN_AUFL = 256;
+const BODEN_SCHICHTEN = [['erde', 'Erde', '🟫', 0xa0703c, 'erde'], ['sand', 'Sand', '🟨', 0xf0d58a, 'sand'], ['fels', 'Gestein', '⬜', 0x9a9a9a, 'fels'], ['schnee', 'Schnee', '❄️', 0xffffff, 'schnee']];
+const bodenCache = new WeakMap();
+function bodenDekodieren(txt) {
+  const d = new Uint8Array(BODEN_AUFL * BODEN_AUFL * 4);
+  if (!txt) return d;
+  try {
+    const u32 = new Uint32Array(d.buffer); let i = 0;
+    for (const teil of txt.split(',')) { const [n, v] = teil.split(':'); const anz = parseInt(n, 36), wert = parseInt(v || '0', 36) >>> 0; u32.fill(wert, i, i + anz); i += anz; }
+  } catch (e) { console.warn('Bodenfarben', e); }
+  return d;
+}
+function bodenKodieren(d) {
+  const u32 = new Uint32Array(d.buffer), teile = [];
+  let i = 0;
+  while (i < u32.length) { const v = u32[i]; let j = i + 1; while (j < u32.length && u32[j] === v) j++; teile.push((j - i).toString(36) + (v ? ':' + v.toString(36) : '')); i = j; }
+  return teile.length === 1 && !u32[0] ? '' : teile.join(',');
+}
+function bodenDaten(s) {
+  let c = bodenCache.get(s);
+  if (!c) { c = { daten: bodenDekodieren(s.bodenFarben), tex: null }; bodenCache.set(s, c); }
+  return c;
+}
+function bodenTextur(s) {
+  const c = bodenDaten(s);
+  if (!c.tex) { c.tex = new THREE.DataTexture(c.daten, BODEN_AUFL, BODEN_AUFL, THREE.RGBAFormat); c.tex.magFilter = c.tex.minFilter = THREE.LinearFilter; c.tex.needsUpdate = true; }
+  return c.tex;
+}
+// Untergrund unter (x, z) für die Fahrphysik (null = normale Wiese)
+function bodenArt(s, x, z) {
+  if (!s.bodenFarben && !bodenCache.has(s)) return null;
+  const d = bodenDaten(s).daten, i = Math.floor((x / GL_GROESSE + 0.5) * BODEN_AUFL), j = Math.floor((z / GL_GROESSE + 0.5) * BODEN_AUFL);
+  if (i < 0 || j < 0 || i >= BODEN_AUFL || j >= BODEN_AUFL) return null;
+  const k = (j * BODEN_AUFL + i) * 4; let best = -1, bw = 110;
+  for (let n = 0; n < 4; n++) if (d[k + n] > bw) { bw = d[k + n]; best = n; }
+  return best < 0 ? null : BODEN_SCHICHTEN[best][4];
+}
+let bodenStdV = null;
+function bodenStandardTexturen() {
+  if (bodenStdV) return bodenStdV;
+  const R = sbZufall('boden');
+  const mal = (grund, punkte) => { const t = leinwand(256, 256, (g, w, h) => { g.fillStyle = grund; g.fillRect(0, 0, w, h); punkte(g, w, h); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+  const flecken = (g, w, h, n, f, rmin, rmax) => { for (let i = 0; i < n; i++) { const x = R() * w, y = R() * h, r = rmin + R() * (rmax - rmin); g.fillStyle = f(); for (const [dx, dy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { g.beginPath(); g.arc(x + dx, y + dy, r, 0, 7); g.fill(); } } };
+  bodenStdV = [
+    mal('#7a5634', (g, w, h) => { flecken(g, w, h, 260, () => `hsla(${25 + R() * 12},${35 + R() * 20}%,${22 + R() * 18}%,0.5)`, 3, 14); flecken(g, w, h, 500, () => `rgba(40,25,10,${R() * 0.4})`, 0.8, 2.2); }),
+    mal('#e0c88e', (g, w, h) => { flecken(g, w, h, 160, () => `hsla(${40 + R() * 8},${45 + R() * 15}%,${68 + R() * 14}%,0.45)`, 6, 22); flecken(g, w, h, 1800, () => `rgba(${R() < 0.5 ? '120,90,40' : '255,250,230'},${R() * 0.35})`, 0.5, 1.4); }),
+    mal('#8a8780', (g, w, h) => { flecken(g, w, h, 90, () => `hsla(${30 + R() * 20},${5 + R() * 8}%,${42 + R() * 22}%,0.7)`, 10, 34); flecken(g, w, h, 300, () => `rgba(30,30,30,${R() * 0.35})`, 1, 4); g.strokeStyle = 'rgba(40,38,35,0.45)'; g.lineWidth = 2; for (let i = 0; i < 30; i++) { let x = R() * w, y = R() * h; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 3; k++) { x += (R() - 0.5) * 60; y += (R() - 0.5) * 60; g.lineTo(x, y); } g.stroke(); } }),
+    mal('#f3f7fb', (g, w, h) => { flecken(g, w, h, 140, () => `hsla(${205 + R() * 10},${40 + R() * 20}%,${88 + R() * 9}%,0.6)`, 8, 28); flecken(g, w, h, 600, () => `rgba(255,255,255,${0.5 + R() * 0.5})`, 0.5, 1.5); })
+  ];
+  return bodenStdV;
+}
+// Gelände-Material bekommt die gemalten Schichten
+function bodenShader(mat, s) {
+  const std = bodenStandardTexturen(), eigen = s.bodenTex || {};
+  const U = { uSplat: { value: bodenTextur(s) }, uL0: { value: std[0] }, uL1: { value: std[1] }, uL2: { value: std[2] }, uL3: { value: std[3] }, uGr: { value: GL_GROESSE }, uKachel: { value: s.bodenKachel || 7 } };
+  BODEN_SCHICHTEN.forEach(([k], n) => { if (eigen[k]) sbTextur(eigen[k]).then(t => { if (t) { const c = t.clone(); c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(1, 1); c.needsUpdate = true; U['uL' + n].value = c; } }); });
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'varying vec2 vWeltXZ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWeltXZ = position.xz;');
+    sh.fragmentShader = 'varying vec2 vWeltXZ;\nuniform sampler2D uSplat, uL0, uL1, uL2, uL3; uniform float uGr, uKachel;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { vec4 w = texture2D(uSplat, vWeltXZ / uGr + 0.5); float summe = w.r + w.g + w.b + w.a;
+        if (summe > 0.003) {
+          vec2 tu = vWeltXZ / uKachel;
+          vec3 c = texture2D(uL0, tu).rgb * w.r + texture2D(uL1, tu).rgb * w.g + texture2D(uL2, tu * 0.6).rgb * w.b + texture2D(uL3, tu).rgb * w.a;
+          diffuseColor.rgb = mix(diffuseColor.rgb, c / summe, clamp(summe, 0.0, 1.0));
+        } }`);
+  };
+  mat.customProgramCacheKey = () => 'boden-schichten';
+  mat.userData.bodenU = U;
+}
+// Malen: Schicht im Kreis weich verstärken (andere werden schwächer) oder radieren (zurück zur Wiese)
+function sbBodenMalen(p) {
+  const s = SB.strecke, B = SB.boden, c = bodenDaten(s), d = c.daten, N = BODEN_AUFL, zelle = GL_GROESSE / N;
+  const ci = (p.x / GL_GROESSE + 0.5) * N, cj = (p.z / GL_GROESSE + 0.5) * N, rz = B.radius / zelle;
+  const st = B.staerke * 0.35, n = BODEN_SCHICHTEN.findIndex(x => x[0] === B.art);
+  for (let j = Math.max(0, Math.floor(cj - rz)); j <= Math.min(N - 1, Math.ceil(cj + rz)); j++) for (let i = Math.max(0, Math.floor(ci - rz)); i <= Math.min(N - 1, Math.ceil(ci + rz)); i++) {
+    const dist = Math.hypot(i + 0.5 - ci, j + 0.5 - cj) / rz;
+    if (dist >= 1) continue;
+    const f = st * (1 - dist * dist) * (1 - dist * dist), k = (j * N + i) * 4;
+    for (let m = 0; m < 4; m++) {
+      if (m === n) d[k + m] = Math.min(255, Math.round(d[k + m] + (255 - d[k + m]) * f));
+      else d[k + m] = Math.max(0, Math.round(d[k + m] * (1 - f)));
+    }
+  }
+  if (c.tex) c.tex.needsUpdate = true;
+  SB.bodenNeu = true;
+}
+function sbBodenPanel(p) {
+  const B = SB.boden, s = SB.strecke, eigen = s.bodenTex || {}, sch = BODEN_SCHICHTEN.find(x => x[0] === B.art);
+  p.innerHTML = `<h4>Boden anmalen</h4><div class="sbWahl">${[...BODEN_SCHICHTEN.map(([k, l, i]) => [k, i + ' ' + l]), ['weg', '🌱 Wiese (Radierer)']].map(([k, l]) => `<button data-bodenart="${k}" class="${B.art === k ? 'an' : ''}">${l}</button>`).join('')}</div>
+    <p class="sbLeer" style="margin:8px 0 0">Radius: <b id="bodenRadius">${B.radius}</b> m</p>
+    <input type="range" min="2" max="40" step="1" data-bodenwert="radius" value="${B.radius}" style="width:100%">
+    ${sbFeld('Stärke (weich ↔ deckend)', `<input type="range" min="0.1" max="1" step="0.05" data-bodenwert="staerke" value="${B.staerke}">`)}
+    ${sch ? sbFeld(`Eigene Textur für ${sch[1]}`, sbTexWahl(`data-bodentex="${sch[0]}"`, eigen[sch[0]] || '', '– eingebaut –')) : ''}
+    ${sbFeld('Kachelgröße der Böden (m)', `<input type="number" step="0.5" min="1" data-s="bodenKachel" value="${esc(s.bodenKachel || 7)}">`)}
+    <p class="sbLeer">Mit gedrückter linker Maustaste malen – mehrmals drüber wird kräftiger. Beim Fahren zählt der Boden: Sand und Schnee bremsen, Schnee rutscht, Gestein greift gut.</p>
+    <div class="sbKnoepfe"><button data-akt="bodenallesweg" class="rot">Ganzen Boden zurücksetzen</button><button data-akt="pinselfertig">Fertig</button></div>`;
+}
 // ---------- Katalog (unten): Kategorien mit Vorschaubildern ----------
 const SB_KATEGORIEN = [['strecke', '🛣️ Strecke'], ['bauwerke', '🌉 Brücken & Tunnel'], ['begrenzung', '🚧 Begrenzung'], ['gebaeude', '🏠 Häuser'], ['natur', '🌳 Natur'], ['deko', '💡 Deko & Licht'], ['eigene', '📦 Eigene Modelle']];
 const SB_KATALOG = [
@@ -6225,7 +6332,7 @@ const SB_KATALOG = [
   ['gebaeude', 'fenster', 'kreuz', 'Fenster'], ['gebaeude', 'fenster', 'sprossen', 'Sprossenfenster'], ['gebaeude', 'fenster', 'laeden', 'Fenster mit Läden'], ['gebaeude', 'fenster', 'schau', 'Schaufenster'],
   ['gebaeude', 'tuer', 'holz', 'Haustür'], ['gebaeude', 'tuer', 'glas', 'Glastür'], ['gebaeude', 'tuer', 'doppel', 'Doppeltür'], ['gebaeude', 'tuer', 'garage', 'Garagentor'],
   ['gebaeude', 'dach', 'sattel', 'Satteldach'], ['gebaeude', 'dach', 'walm', 'Walmdach'], ['gebaeude', 'dach', 'pult', 'Pultdach'], ['gebaeude', 'dach', 'flach', 'Flachdach'],
-  ['natur', 'huegel', '', 'Hügel / Gelände'], ['natur', 'bewuchs', 'gras', 'Gras-Pinsel'], ['natur', 'bewuchs', 'blumen', 'Blumen-Pinsel'], ['natur', 'bewuchs', 'weg', 'Radierer (Gras & Blumen)'], ['natur', 'see', '', 'See'], ['natur', 'baum', 'laub', 'Laubbaum'], ['natur', 'baum', 'tanne', 'Tanne'], ['natur', 'baum', 'palme', 'Palme'], ['natur', 'baum', 'birke', 'Birke'], ['natur', 'baum', 'kirsche', 'Kirschbaum'], ['natur', 'baum', 'busch', 'Busch'],
+  ['natur', 'huegel', '', 'Hügel / Gelände'], ['natur', 'bewuchs', 'gras', 'Gras-Pinsel'], ['natur', 'bewuchs', 'blumen', 'Blumen-Pinsel'], ['natur', 'bewuchs', 'weg', 'Radierer (Gras & Blumen)'], ['natur', 'bodenpinsel', '', 'Boden-Pinsel (Erde, Sand, Gestein, Schnee)'], ['natur', 'see', '', 'See'], ['natur', 'baum', 'laub', 'Laubbaum'], ['natur', 'baum', 'tanne', 'Tanne'], ['natur', 'baum', 'palme', 'Palme'], ['natur', 'baum', 'birke', 'Birke'], ['natur', 'baum', 'kirsche', 'Kirschbaum'], ['natur', 'baum', 'busch', 'Busch'],
   ['deko', 'laterne', 'klassisch', 'Laterne'], ['deko', 'laterne', 'modern', 'Straßenlaterne'], ['deko', 'laterne', 'doppel', 'Doppel-Laterne'], ['deko', 'plakat', 'aufsteller', 'Plakat'], ['deko', 'plakat', 'gross', 'Großplakat'], ['deko', 'leinwand', '', 'Videoleinwand']
 ].map(([kat, typ, art, name]) => ({ id: typ + ':' + art, kat, typ, art, name }));
 const SB_ARTEN = {
@@ -6289,6 +6396,7 @@ function sbSchliessen() {
 }
 function sbLade(s, verlaufBehalten) {
   SB.strecke = s;
+  bodenCache.delete(s);
   if (!verlaufBehalten) sbVerlaufNeu();
   for (const g of SB.obj.values()) SB.scene.remove(g);
   SB.obj.clear();
@@ -6452,6 +6560,7 @@ function sbTurboSetzen(p) {
 // Teil auswählen → dann dort setzen, wo man mit der Maus hinklickt (Vorschau folgt der Maus)
 function sbPlatziere(typ, extra = {}, p = null) {
   if (typ === 'start' || typ === 'turbo') { sbWerkzeug(typ); sbPanel('objekt'); return; }
+  if (typ === 'bodenpinsel') { sbWerkzeug('boden'); sbPanel('objekt'); return; }
   if (typ === 'bewuchs') { SB.bewuchs.art = extra.art || 'gras'; sbWerkzeug('bewuchs'); sbPanel('objekt'); return; }
   if (typ === 'wand' || typ === 'pfad' || typ === 'huegel') { SB.wandArt = typ === 'wand' ? (extra.art || '') : SB.wandArt; sbWerkzeug(typ); sbPanel('objekt'); return; }
   // Straßenteil bei ausgewähltem Straßenteil: direkt hinten anhängen (kein Klick nötig)
@@ -6604,6 +6713,7 @@ function sbWerkzeug(w) {
   if (w === 'setzen') sbGeistBauen(SB.setzen.typ === 'dach' ? { y: SB.strecke.wandHoehe || 4 } : null);   // durchsichtige Vorschau, die der Maus folgt
   sbKatAnzeigen();
   $('#sbHinweis').textContent = w === 'wand' ? 'Wand ziehen: Startpunkt anklicken, dann Endpunkt – weitere Klicks setzen die Wand fort. Esc oder Rechtsklick beendet.'
+    : w === 'boden' ? (SB.boden.art === 'weg' ? 'Radierer: mit gedrückter linker Maustaste malen – der Boden wird wieder Wiese. Esc oder Rechtsklick beendet.' : 'Boden anmalen: mit gedrückter linker Maustaste ' + BODEN_SCHICHTEN.find(x => x[0] === SB.boden.art)[1] + ' auf das Gelände malen. Radius und Stärke rechts. Esc oder Rechtsklick beendet.')
     : w === 'bewuchs' ? (SB.bewuchs.art === 'weg' ? 'Radierer: mit gedrückter linker Maustaste über Gras und Blumen fahren. Radius rechts einstellen. Esc oder Rechtsklick beendet.' : 'Malen: mit gedrückter linker Maustaste ' + (SB.bewuchs.art === 'gras' ? 'Gras' : 'Blumen') + ' auf den Boden malen. Radius, Dichte' + (SB.bewuchs.art === 'blumen' ? ' und Farbe' : '') + ' rechts einstellen. Esc oder Rechtsklick beendet.')
     : w === 'huegel' ? 'Gelände formen: mit gedrückter linker Maustaste malen. Art, Größe und Stärke des Pinsels rechts einstellen. Esc oder Rechtsklick beendet.'
     : w === 'start' ? 'Start / Ziel: auf die Straße klicken – das Tor dockt dort quer zur Fahrbahn an, in Zeichenrichtung der Straße. Esc oder Rechtsklick bricht ab.'
@@ -6616,6 +6726,7 @@ function sbWerkzeug(w) {
 }
 
 // ---------- Maus & Tastatur im Editor ----------
+SB.boden = { art: 'sand', radius: 8, staerke: 0.6 };
 SB.bewuchs = { art: 'gras', radius: 4, dichte: 0.8, farbe: 'bunt' };
 // ---------- Katalog-Leiste, Vorschaubilder, Einrasten (Aufbau-Stil) ----------
 Object.assign(SB_NAMEN, { grind: 'Grind-Stange', rampe: 'Sprungrampe', schanze: 'Sprungschanze', lava: 'Lava-Becken', laterne: 'Laterne', baum: 'Baum', plakat: 'Plakat', leinwand: 'Videoleinwand', fenster: 'Fenster', tuer: 'Tür', dach: 'Dach', tunnel: 'Tunnel', bruecke: 'Brücke' });
@@ -6634,7 +6745,7 @@ function sbKatBeispiel(e) {
   return o;
 }
 function sbKatBild(e) {
-  if (e.typ === 'huegel' || e.typ === 'modell' || e.typ === 'bewuchs') return Promise.resolve('');
+  if (e.typ === 'huegel' || e.typ === 'modell' || e.typ === 'bewuchs' || e.typ === 'bodenpinsel') return Promise.resolve('');
   if (sbKatBilder.has(e.id)) return sbKatBilder.get(e.id);
   const p = new Promise(res => setTimeout(() => {
     try {
@@ -6665,7 +6776,7 @@ function sbKatEintraege(kat) {
 function sbKatalog() {
   const el = $('#sbPalette'), kat = SB.kat || 'strecke', liste = sbKatEintraege(kat);
   el.innerHTML = `<div class="sbKats">${SB_KATEGORIEN.map(([k, n]) => `<button data-kat="${k}" class="${k === kat ? 'an' : ''}">${n}</button>`).join('')}</div>
-    <div class="sbKacheln">${liste.map(e => `<button class="sbKachel" data-k="${esc(e.id)}" title="${esc(e.name)}"><span class="bild">${e.typ === 'huegel' ? '⛰️' : e.typ === 'modell' ? '📦' : e.typ === 'bewuchs' ? { gras: '🌱', blumen: '🌼', weg: '🧽' }[e.art] : ''}</span><span class="name">${esc(e.name)}</span></button>`).join('') || '<p class="sbLeer">Noch keine eigenen Modelle – GLB-Dateien lädst du im Reiter „Bibliothek“ hoch.</p>'}</div>`;
+    <div class="sbKacheln">${liste.map(e => `<button class="sbKachel" data-k="${esc(e.id)}" title="${esc(e.name)}"><span class="bild">${e.typ === 'huegel' ? '⛰️' : e.typ === 'modell' ? '📦' : e.typ === 'bewuchs' ? { gras: '🌱', blumen: '🌼', weg: '🧽' }[e.art] : e.typ === 'bodenpinsel' ? '🎨' : ''}</span><span class="name">${esc(e.name)}</span></button>`).join('') || '<p class="sbLeer">Noch keine eigenen Modelle – GLB-Dateien lädst du im Reiter „Bibliothek“ hoch.</p>'}</div>`;
   el.querySelectorAll('.sbKachel').forEach(b => { const e = liste.find(x => x.id === b.dataset.k); if (e) sbKatBild(e).then(url => { if (url) b.querySelector('.bild').style.backgroundImage = `url(${url})`; }); });
   sbKatAnzeigen();
 }
@@ -6818,7 +6929,7 @@ canvas.addEventListener('pointerdown', e => {
   if (zustand !== 'baukasten') return;
   canvas.setPointerCapture(e.pointerId);
   if (e.button === 2 || e.button === 1) {
-    if (['wand', 'pfad', 'huegel', 'bewuchs', 'start', 'turbo', 'setzen'].includes(SB.werkzeug) && e.button === 2 && !e.shiftKey) { sbWerkzeug(''); sbPanel('objekt'); return; }
+    if (['wand', 'pfad', 'huegel', 'bewuchs', 'boden', 'start', 'turbo', 'setzen'].includes(SB.werkzeug) && e.button === 2 && !e.shiftKey) { sbWerkzeug(''); sbPanel('objekt'); return; }
     sbMaus = { art: e.button === 1 || e.shiftKey ? 'schieben' : 'drehen', x: e.clientX, y: e.clientY };
     return;
   }
@@ -6826,6 +6937,12 @@ canvas.addEventListener('pointerdown', e => {
     const p = sbGelaendePunkt(e);
     if (p) sbPinsel(p);
     sbMaus = { art: 'pinsel' };
+    return;
+  }
+  if (SB.werkzeug === 'boden') {
+    const p = sbGelaendePunkt(e);
+    if (p) sbBodenMalen(p);
+    sbMaus = { art: 'boden' };
     return;
   }
   if (SB.werkzeug === 'bewuchs') {
@@ -6920,13 +7037,14 @@ canvas.addEventListener('pointermove', e => {
     if (SB.werkzeug === 'pfad') sbPfadVorschau(p);
   }
   if (sbMaus && sbMaus.art === 'pinsel') { const p = sbGelaendePunkt(e); if (p) sbPinsel(p); return; }
+  if (sbMaus && sbMaus.art === 'boden') { const p = sbGelaendePunkt(e); if (p) { sbBodenMalen(p); if (SB.vorschauWand) SB.vorschauWand.position.set(p.x, p.y + 0.3, p.z); } return; }
   if (sbMaus && sbMaus.art === 'bewuchs') { const p = sbGelaendePunkt(e); if (p) { sbBewuchsMalen(p); if (SB.vorschauWand) SB.vorschauWand.position.set(p.x, p.y + 0.3, p.z); } return; }
   if (SB.werkzeug === 'setzen' && SB.geist) sbGeistFolgen(sbGelaendePunkt(e));
   if (!SB.werkzeug && !sbMaus) sbHover(e);
-  if (SB.werkzeug === 'huegel' || SB.werkzeug === 'bewuchs') {
-    const p = sbGelaendePunkt(e), bw = SB.werkzeug === 'bewuchs', rad = bw ? SB.bewuchs.radius : SB.pinsel.radius;
+  if (SB.werkzeug === 'huegel' || SB.werkzeug === 'bewuchs' || SB.werkzeug === 'boden') {
+    const p = sbGelaendePunkt(e), bw = SB.werkzeug === 'bewuchs', bo = SB.werkzeug === 'boden', rad = bo ? SB.boden.radius : bw ? SB.bewuchs.radius : SB.pinsel.radius;
     if (SB.vorschauWand) SB.scene.remove(SB.vorschauWand);
-    if (p) { SB.vorschauWand = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.1, rad - Math.min(0.6, rad * 0.15)), rad, 48), new THREE.MeshBasicMaterial({ color: bw ? { gras: 0x6ee05a, blumen: 0xff8fc0, weg: 0xff5a4e }[SB.bewuchs.art] : 0xffd21a, depthTest: false, transparent: true })); SB.vorschauWand.rotation.x = -Math.PI / 2; SB.vorschauWand.position.set(p.x, p.y + 0.3, p.z); SB.vorschauWand.renderOrder = 30; SB.scene.add(SB.vorschauWand); }
+    if (p) { SB.vorschauWand = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.1, rad - Math.min(0.6, rad * 0.15)), rad, 48), new THREE.MeshBasicMaterial({ color: bo ? (BODEN_SCHICHTEN.find(x => x[0] === SB.boden.art) || [0, 0, 0, 0x6ee05a])[3] : bw ? { gras: 0x6ee05a, blumen: 0xff8fc0, weg: 0xff5a4e }[SB.bewuchs.art] : 0xffd21a, depthTest: false, transparent: true })); SB.vorschauWand.rotation.x = -Math.PI / 2; SB.vorschauWand.position.set(p.x, p.y + 0.3, p.z); SB.vorschauWand.renderOrder = 30; SB.scene.add(SB.vorschauWand); }
   }
   if (sbMaus && sbMaus.art === 'griff' && SB.auswahl) {
     const p = sbBodenPunkt(e), o = SB.auswahl;
@@ -6970,6 +7088,7 @@ canvas.addEventListener('pointerup', () => {
   if ((sbMaus.art === 'ziehen' || sbMaus.art === 'griff') && sbMaus.bewegt) { sbSpeichern(); sbPanel('objekt'); }
   if (sbMaus.art === 'pfadziehen') sbSpeichern();
   if (sbMaus.art === 'pinsel') { sbGelaendeNeu(); sbSpeichern(); }
+  if (sbMaus.art === 'boden') { SB.strecke.bodenFarben = bodenKodieren(bodenDaten(SB.strecke).daten); SB.bodenNeu = false; sbSpeichern(); }
   if (sbMaus.art === 'bewuchs') { sbBewuchsBauen(); SB.bewNeu = false; sbSpeichern(); sbPanel('objekt'); }
   sbMaus = null;
 });
@@ -7041,6 +7160,7 @@ function sbPanel(tab) {
   SB.tab = tab;
   document.querySelectorAll('#sbTabs button').forEach(b => b.classList.toggle('an', b.dataset.tab === tab));
   const p = $('#sbInhalt'), s = SB.strecke, o = SB.auswahl;
+  if (tab === 'objekt' && SB.werkzeug === 'boden') { sbBodenPanel(p); return; }
   if (tab === 'objekt' && SB.werkzeug === 'bewuchs') { sbBewuchsPanel(p); return; }
   if (tab === 'objekt' && SB.werkzeug === 'huegel') {
     const P = SB.pinsel;
@@ -7164,6 +7284,8 @@ $('#sbUi').addEventListener('change', async e => {
   if (el.dataset.raster != null) { SB.raster = Math.max(0, sbWertLesen(el)); return; }
   if (el.dataset.pinselwert) { SB.pinsel[el.dataset.pinselwert] = +el.value; return; }
   if (el.dataset.bewwert) { SB.bewuchs[el.dataset.bewwert] = +el.value; SB.bewRaster = null; if (el.dataset.bewwert === 'radius') { const l = $('#bewRadius'); if (l) l.textContent = el.value; } return; }
+  if (el.dataset.bodenwert) { SB.boden[el.dataset.bodenwert] = +el.value; if (el.dataset.bodenwert === 'radius') { const l = $('#bodenRadius'); if (l) l.textContent = el.value; } return; }
+  if (el.dataset.bodentex) { const s = SB.strecke; s.bodenTex = { ...(s.bodenTex || {}), [el.dataset.bodentex]: el.value }; if (!el.value) delete s.bodenTex[el.dataset.bodentex]; sbUmgebung(SB.scene, s, true); sbSpeichern(); return; }
   if (el.dataset.bewfarbe != null) { SB.bewuchs.farbe = el.value; return; }
   if (el.dataset.bib && el.files) {
     const b = sbBib(), art = el.dataset.bib;
@@ -7228,6 +7350,11 @@ $('#sbUi').addEventListener('click', e => {
   else if (b.dataset.pinsel) { SB.pinsel.art = b.dataset.pinsel; sbPanel('objekt'); }
   else if (b.dataset.akt === 'pinselfertig') { sbWerkzeug(''); sbPanel('objekt'); }
   else if (b.dataset.bewart) { SB.bewuchs.art = b.dataset.bewart; SB.bewRaster = null; SB.katAktiv = 'bewuchs:' + b.dataset.bewart; sbWerkzeug('bewuchs'); sbPanel('objekt'); }
+  else if (b.dataset.bodenart) { SB.boden.art = b.dataset.bodenart; sbWerkzeug('boden'); sbPanel('objekt'); }
+  else if (b.dataset.akt === 'bodenallesweg') {
+    if (b.dataset.sicher !== '1') { b.dataset.sicher = '1'; b.textContent = 'Wirklich den ganzen Boden zurücksetzen?'; return; }
+    const c = bodenDaten(SB.strecke); c.daten.fill(0); if (c.tex) c.tex.needsUpdate = true; SB.strecke.bodenFarben = ''; sbSpeichern(); sbPanel('objekt');
+  }
   else if (b.dataset.akt === 'bewallesweg') {
     if (b.dataset.sicher !== '1') { b.dataset.sicher = '1'; b.textContent = 'Wirklich alles entfernen?'; return; }
     SB.strecke.gras = []; SB.strecke.blumen = []; SB.bewRaster = null; sbBewuchsBauen(); sbSpeichern(); sbPanel('objekt');
