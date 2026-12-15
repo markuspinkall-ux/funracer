@@ -2193,7 +2193,7 @@ async function anwenden(slot) {
   if (slot === 'podest') { await podestLaden(); return; }
   if (slot.startsWith('platz:')) { platzBilder.delete(+slot.slice(6)); return; }
   if (slot.startsWith('cup:')) { cupBilder.delete(+slot.slice(4)); cupsZeigen(); return; }
-  if (slot.startsWith('fahrer:')) { const i = +slot.slice(7); fahrerCache.delete(i); if (i === fahrerWahl) vorschauLaden(); return; }
+  if (slot.startsWith('fahrer:')) { const i = +slot.slice(7); fahrerCache.delete(i); fahrerMitModellP = null; if (i === fahrerWahl) vorschauLaden(); return; }
   if (slot === 'logo') await ladeLogo();
   else if (slot === 'titelbild') { if (zustand !== 'spiel') await ladeTitelbild(); }
   else if (slot === 'figur') await ladeFigur();
@@ -2963,11 +2963,20 @@ async function podestLaden() {
 }
 VS.scene.add(VS.halter);
 VS.cam.position.set(0, 2.4, 6.6); VS.cam.lookAt(0, 0.7, 0);
+// Plätze mit echtem Fahrer-Modell. Gibt es welche, tauchen leere Plätze (Platzhalter-Kart) nirgends mehr auf.
+let fahrerMitModellP = null;
+function fahrerMitModell() {
+  if (!fahrerMitModellP) fahrerMitModellP = Promise.all(Array.from({ length: FAHRER_ANZAHL }, (_, i) => ladeFahrerModell(i).catch(() => null)))
+    .then(v => v.map((x, i) => x ? i : -1).filter(i => i >= 0));
+  return fahrerMitModellP;
+}
 async function vorschauLaden() {
+  const echte = await fahrerMitModell();
+  if (echte.length && !echte.includes(fahrerWahl)) { fahrerWahl = echte[0]; try { localStorage.setItem('adventure-fahrer', String(fahrerWahl)); } catch (e) {} }
   const i = fahrerWahl;
   VS.geladen = i;
   $('#fahrerName').textContent = fahrerListe()[i].name;
-  $('#fahrerNr').textContent = `Platz ${i + 1} von ${FAHRER_ANZAHL}`;
+  $('#fahrerNr').textContent = echte.length ? `Fahrer ${echte.indexOf(i) + 1} von ${echte.length}` : `Platz ${i + 1} von ${FAHRER_ANZAHL}`;
   const v = await ladeFahrerModell(i);
   if (VS.geladen !== i) return;
   VS.halter.clear(); VS.mixer = null;
@@ -2975,9 +2984,11 @@ async function vorschauLaden() {
   else VS.halter.add(baueKart(i === 0 ? (C.kartFarbe || KART_FARBEN[0]) : KART_FARBEN[i % KART_FARBEN.length]).g);
   $('#fahrerLeer').classList.toggle('hide', !!v);
 }
-function fahrerWechsel(d) {
+async function fahrerWechsel(d) {
   if (!lobbyOffen()) return;
-  fahrerWahl = (fahrerWahl + d + FAHRER_ANZAHL) % FAHRER_ANZAHL;
+  const echte = await fahrerMitModell();
+  if (echte.length) { const pos = Math.max(0, echte.indexOf(fahrerWahl)); fahrerWahl = echte[(pos + d + echte.length) % echte.length]; }
+  else fahrerWahl = (fahrerWahl + d + FAHRER_ANZAHL) % FAHRER_ANZAHL;
   try { localStorage.setItem('adventure-fahrer', String(fahrerWahl)); } catch (e) {}
   sound('item');
   vorschauLaden();
@@ -3492,7 +3503,8 @@ async function starteRennen() {
   if (!R.bereit) baueStrecke();
   const anzahlVorab = 1 + THREE.MathUtils.clamp(Math.round(C.gegner ?? 7), 0, 7);
   // Reihenfolge der Plätze: dein Fahrer zuerst, dann die übrigen für die KI
-  const plaetze = [fahrerWahl, ...Array.from({ length: FAHRER_ANZAHL }, (_, i) => i).filter(i => i !== fahrerWahl)].slice(0, anzahlVorab);
+  const echte = await fahrerMitModell(), andere = (echte.length ? echte : Array.from({ length: FAHRER_ANZAHL }, (_, i) => i)).filter(i => i !== fahrerWahl);
+  const plaetze = [fahrerWahl, ...Array.from({ length: anzahlVorab - 1 }, (_, n) => andere.length ? andere[n % andere.length] : fahrerWahl)];
   let vorlagen = [];
   try {
     const hatDateien = (await Promise.all(plaetze.map(i => dbGet('fahrer:' + i)))).some(Boolean);
@@ -4476,7 +4488,7 @@ async function tfStart() {
   try { vorlage = await ladeFahrerModell(fahrerWahl); } catch (e) { console.warn(e); }
   // Gegner fahren die anderen echten Fahrer (Platzhalter-Kart nur, wenn es keine Modelle gibt)
   const gegnerVorlagen = [];
-  for (let i = 0; i < FAHRER_ANZAHL; i++) {
+  for (const i of await fahrerMitModell()) {
     if (i === fahrerWahl) continue;
     try { const v = await ladeFahrerModell(i); if (v) gegnerVorlagen.push([v, i]); } catch (e) { console.warn(e); }
   }
