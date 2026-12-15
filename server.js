@@ -248,7 +248,7 @@ async function api(befehl, req, res) {
 const GITHUB_REPO = process.env.GITHUB_REPO || 'markuspinkall-ux/funracer';
 const GITHUB_ZWEIG = process.env.GITHUB_BRANCH || 'main';
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
-const UPDATE_DATEIEN = ['index.html', 'server.js', 'start.sh', 'install.sh', 'standard/yebisu.glb', 'standard/troll.glb'];
+const UPDATE_DATEIEN = ['index.html', 'server.js', 'start.sh', 'install.sh', 'standard/yebisu.glb', 'standard/troll.glb', 'standard/maki.glb'];
 const VERSION_DATEI = path.join(DATA, 'version.json');
 const ghKopf = () => ({ 'User-Agent': 'fun-racer-server', Accept: 'application/vnd.github+json', ...(GITHUB_TOKEN ? { Authorization: 'Bearer ' + GITHUB_TOKEN } : {}) });
 async function ghNeueste() {

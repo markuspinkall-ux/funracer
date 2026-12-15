@@ -37,6 +37,7 @@ else
   for f in index.html server.js start.sh install.sh; do curl -fsSL "$REPO/$f" -o "$ZIEL/$f"; done
   mkdir -p "$ZIEL/standard" && curl -fsSL "$REPO/standard/yebisu.glb" -o "$ZIEL/standard/yebisu.glb" || true
   curl -fsSL "$REPO/standard/troll.glb" -o "$ZIEL/standard/troll.glb" || true
+  curl -fsSL "$REPO/standard/maki.glb" -o "$ZIEL/standard/maki.glb" || true
 fi
 mkdir -p "$ZIEL/data" "$ZIEL/assets"
 chown -R "$BENUTZER": "$ZIEL"

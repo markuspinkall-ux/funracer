@@ -252,7 +252,7 @@ body{background:#000}
 #sbHinweis{position:fixed;left:10px;right:10px;bottom:10px;background:#0d0b10cc;border-radius:10px;padding:6px 10px;color:#cfc6bb;font-size:12.5px;text-align:center}
 </style>
 <div id="sbUi" class="hide" aria-label="Strecken-Editor">
-  <div id="sbOben"><b>Strecken-Editor</b><select id="sbStrecke" aria-label="Strecke wählen"></select><button id="sbNeu">+ Neue Strecke</button><button id="sbLoeschen" class="rot">Strecke löschen</button><button id="sbZurueck" title="Einen Schritt zurück (Strg+Z)">↶ Zurück</button><button id="sbVor" title="Schritt wiederholen (Strg+Y)">↷ Vor</button><button id="sbReset" class="rot" title="Alle Teile und das Gelände dieser Strecke entfernen">Strecke zurücksetzen</button><span class="platz"></span><select id="tfGegner" title="Gegner zum Rempeln – sie fahren die gezogene Straße ab" aria-label="Gegner bei der Testfahrt"><option value="0">ohne Gegner</option><option value="3" selected>3 Gegner</option><option value="5">5 Gegner</option></select><select id="tfHilfe" title="Fahrhilfe wie bei Mario Kart: hält dich sanft auf der Strecke" aria-label="Fahrhilfe"><option value="leicht">Fahrhilfe: leicht</option><option value="aus">Fahrhilfe: aus</option></select><button id="tfLos" title="Strecke selbst abfahren">▶ Testfahrt</button><button id="sbZu">Schließen</button></div>
+  <div id="sbOben"><b>Strecken-Editor</b><select id="sbStrecke" aria-label="Strecke wählen"></select><button id="sbNeu" title="Neue Strecke anlegen">+ Neu</button><button id="sbLoeschen" class="rot" title="Diese Strecke ganz löschen">Löschen</button><button id="sbZurueck" title="Einen Schritt zurück (Strg+Z)" aria-label="Zurück">↶</button><button id="sbVor" title="Schritt wiederholen (Strg+Y)" aria-label="Vor">↷</button><button id="sbReset" class="rot" title="Alle Teile und das Gelände dieser Strecke entfernen">Zurücksetzen</button><span class="platz"></span><select id="tfGegner" title="Gegner zum Rempeln – sie fahren die gezogene Straße ab" aria-label="Gegner bei der Testfahrt"><option value="0">ohne Gegner</option><option value="3" selected>3 Gegner</option><option value="5">5 Gegner</option></select><select id="tfHilfe" title="Fahrhilfe wie bei Mario Kart: hält dich sanft auf der Strecke" aria-label="Fahrhilfe"><option value="leicht">Fahrhilfe: leicht</option><option value="aus">Fahrhilfe: aus</option></select><button id="tfLos" title="Strecke selbst abfahren">▶ Testfahrt</button><button id="sbZu">Schließen</button></div>
   <div id="sbPalette"></div>
   <div id="sbSeite"><div id="sbTabs"><button data-tab="objekt">Objekt</button><button data-tab="strecke">Strecke</button><button data-tab="bib">Bibliothek</button><button data-tab="items">Items</button><button data-tab="cups">Cups</button></div><div id="sbInhalt"></div></div>
   <div id="sbHinweis"></div>
@@ -1766,7 +1766,7 @@ async function baueEinst() {
   const fz = [];
   for (let i = 0; i < FAHRER_ANZAHL; i++) {
     const e = await dbGet('fahrer:' + i), f = fahrerListe()[i];
-    fz.push(`<div class="slot"><span><input data-fahrer-name="${i}" value="${esc(f.name)}" maxlength="20" aria-label="Name Platz ${i + 1}"></span><span class="st ${e ? 'ok' : ''}">${e ? esc(e.name) : EINGEBAUTE_FAHRER[i] ? 'eingebaut: ' + esc(EINGEBAUTE_NAMEN[i] || '') : 'leer (Standard-Kart)'}</span><span class="akt"><select data-fahrer-dreh="${i}" title="Drehung des Modells">${[0, 90, 180, 270].map(d => `<option value="${d}" ${+f.dreh === d ? 'selected' : ''}>${d}°</option>`).join('')}</select><label class="btn" title="Räder des Modells (Namen mit wheel/rad/reifen/tire) bekommen Profilrillen"><input type="checkbox" data-fahrer-profil="${i}" ${f.profil !== false ? 'checked' : ''}> Profil</label><label class="btn">GLB wählen<input type="file" accept=".glb,model/gltf-binary" data-slot="fahrer:${i}"></label>${e ? `<button data-weg="fahrer:${i}">Entfernen</button>` : ''}</span></div>`);
+    fz.push(`<div class="slot"><span><input data-fahrer-name="${i}" value="${esc(f.name)}" maxlength="20" aria-label="Name Platz ${i + 1}"></span><span class="st ${e ? 'ok' : ''}">${e ? esc(e.name) : EINGEBAUTE_FAHRER[i] ? 'eingebaut: ' + esc(EINGEBAUTE_NAMEN[i] || '') : 'leer (Standard-Kart)'}</span><span class="akt"><select data-fahrer-dreh="${i}" title="Drehung des Modells">${[0, 90, 180, 270].map(d => `<option value="${d}" ${+f.dreh === d ? 'selected' : ''}>${d}°</option>`).join('')}</select><select data-fahrer-groesse="${i}" title="Größe des Fahrzeugs">${[0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.5].map(g => `<option value="${g}" ${(+f.groesse || 1) === g ? 'selected' : ''}>${Math.round(g * 100)} %</option>`).join('')}</select><label class="btn" title="Räder des Modells (Namen mit wheel/rad/reifen/tire) bekommen Profilrillen"><input type="checkbox" data-fahrer-profil="${i}" ${f.profil !== false ? 'checked' : ''}> Profil</label><label class="btn">GLB wählen<input type="file" accept=".glb,model/gltf-binary" data-slot="fahrer:${i}"></label>${e ? `<button data-weg="fahrer:${i}">Entfernen</button>` : ''}</span></div>`);
   }
   $('#fahrerSlots').innerHTML = fz.join('');
   const allg = [
@@ -1828,6 +1828,11 @@ $('#einst').addEventListener('change', async e => {
   if (el.dataset.fahrerProfil != null) {
     const i = +el.dataset.fahrerProfil;
     fahrerListe()[i].profil = el.checked; speichere(); if (i === fahrerWahl) vorschauLaden();
+    return;
+  }
+  if (el.dataset.fahrerGroesse != null) {
+    const i = +el.dataset.fahrerGroesse;
+    fahrerListe()[i].groesse = +el.value; speichere(); if (i === fahrerWahl) vorschauLaden();
     return;
   }
   if (el.dataset.fahrerDreh != null) {
@@ -2530,8 +2535,8 @@ function schildAuswaehlen(sd) {
 
 // ================= Fahrer & Karts (8 Plätze) =================
 const FAHRER_ANZAHL = 8;
-const EINGEBAUTE_FAHRER = { 0: 'standard/yebisu.glb', 1: 'standard/troll.glb' };
-const EINGEBAUTE_NAMEN = { 0: 'Yebisu', 1: 'Troll' };
+const EINGEBAUTE_FAHRER = { 0: 'standard/yebisu.glb', 1: 'standard/troll.glb', 2: 'standard/maki.glb' };
+const EINGEBAUTE_NAMEN = { 0: 'Yebisu', 1: 'Troll', 2: 'Maki' };
 function fahrerListe() {
   if (!Array.isArray(C.fahrer)) C.fahrer = [];
   for (let i = C.fahrer.length; i < FAHRER_ANZAHL; i++) C.fahrer.push({ name: EINGEBAUTE_NAMEN[i] || 'Fahrer ' + (i + 1), dreh: 0 });
@@ -2571,7 +2576,12 @@ function fahrerInstanz(vorlage, i) {
   let box = messen();
   const size = box.getSize(new THREE.Vector3());
   const laenge = Math.max(size.x, size.z, 0.001);
-  inner.scale.setScalar(2.6 / laenge);
+  // Maßstab: Länge 2,6 m – flache oder schmale Wagen (z. B. Formelwagen) werden größer, damit sie neben einem Kart nicht winzig wirken
+  let skala = 2.6 / laenge;
+  const breite = Math.min(size.x, size.z) * skala, hoehe = size.y * skala;
+  skala *= THREE.MathUtils.clamp(Math.sqrt((1.7 * 1.55 * 0.7) / Math.max(0.01, breite * hoehe)), 1, 1.6);
+  skala *= THREE.MathUtils.clamp(+fahrerListe()[i].groesse || 1, 0.5, 2);
+  inner.scale.setScalar(skala);
   box = messen();
   const c = box.getCenter(new THREE.Vector3());
   inner.position.set(-c.x, -box.min.y, -c.z);
@@ -4126,12 +4136,20 @@ function tfModell(k, e, dt) {
   if (k.mod.mixer) k.mod.mixer.update(dt);
 }
 function tfKamera(dt) {
-  const k = TF.spieler, fx = Math.sin(k.kurs + k.gier * 0.5), fz = Math.cos(k.kurs + k.gier * 0.5);
-  tfZiel.set(k.x - fx * 7.5, k.y + 3.2, k.z - fz * 7.5);
-  const unten = tfBoden(TF.W, TF.s, tfZiel.x, tfZiel.z, tfZiel.y).y + 1.5;
+  const k = TF.spieler;
+  // nah dran wie bei Mario Kart 8: fester Abstand zum Kart (kein Nachhinken bei Tempo), nur die Drehung wird geglättet
+  const soll = k.kurs + k.gier * 0.5;
+  if (TF.camKurs === undefined || TF.camNeu !== k) { TF.camKurs = soll; TF.camNeu = k; TF.camY = k.y + 2; }
+  let d = soll - TF.camKurs; d = Math.atan2(Math.sin(d), Math.cos(d));
+  TF.camKurs += d * (1 - Math.exp(-dt * 7));
+  const fx = Math.sin(TF.camKurs), fz = Math.cos(TF.camKurs);
+  const zurueck = 4.6 + (k.boost > 0 ? 0.6 : 0);
+  TF.camY += (k.y + 2.0 - TF.camY) * (1 - Math.exp(-dt * 10));
+  tfZiel.set(k.x - fx * zurueck, TF.camY, k.z - fz * zurueck);
+  const unten = tfBoden(TF.W, TF.s, tfZiel.x, tfZiel.z, tfZiel.y).y + 1.2;
   if (tfZiel.y < unten) tfZiel.y = unten;
-  TF.cam.position.lerp(tfZiel, 1 - Math.exp(-dt * 6));
-  tfBlick.set(k.x + fx * 5, k.y + 1.1, k.z + fz * 5);
+  TF.cam.position.copy(tfZiel);
+  tfBlick.set(k.x + fx * 4, k.y + 1.0, k.z + fz * 4);
   if (TF.wackeln > 0) { TF.cam.position.x += (Math.random() - 0.5) * TF.wackeln; TF.cam.position.y += (Math.random() - 0.5) * TF.wackeln; TF.wackeln = Math.max(0, TF.wackeln - dt * 1.5); }
   TF.cam.lookAt(tfBlick);
   // Kamera unter der Wasseroberfläche: blauer Nebel
@@ -4663,7 +4681,7 @@ function sbZuruecksetzen() {
   if (SB.werkzeug) sbWerkzeug('');
   const s = SB.strecke; s.objekte = []; s.gelaende = null;
   sbSpeichern(); sbLade(s, true); sbPanel('objekt');
-  sage('Strecke geleert – mit „↶ Zurück“ holst du sie wieder.', 4);
+  sage('Strecke geleert – mit ↶ (Strg+Z) holst du sie wieder.', 4);
 }
 
 // ---------- Auswahl ----------
@@ -4770,23 +4788,26 @@ function sbTurboSetzen(p) {
   if (!sbAndocken(o)) { sbNeuBauen(o); sbSpeichern(); sage('Keine Straße in der Nähe – Turbo-Feld frei gesetzt.', 3); }
   sbAuswahl(o); sbWerkzeug('turbo');
 }
-function sbPlatziere(typ, extra = {}) {
+// Teil auswählen → dann dort setzen, wo man mit der Maus hinklickt (Vorschau folgt der Maus)
+function sbPlatziere(typ, extra = {}, p = null) {
   if (typ === 'start' || typ === 'turbo') { sbWerkzeug(typ); sbPanel('objekt'); return; }
   if (typ === 'wand' || typ === 'pfad' || typ === 'huegel') { sbWerkzeug(typ); sbPanel('objekt'); return; }
+  // Straßenteil bei ausgewähltem Straßenteil: direkt hinten anhängen (kein Klick nötig)
+  const anhaengen = !p && STRASSE.has(typ) && SB.auswahl && STRASSE.has(SB.auswahl.typ);
+  if (!p && !anhaengen) { SB.setzen = { typ, extra }; sbWerkzeug('setzen'); return; }
+  if (!p) p = sbBildMitte();
   if (typ === 'see') {
-    const p = sbBildMitte();
     const o = { id: sbId('o'), typ: 'see', x: sbRaster(p.x), z: sbRaster(p.z), radius: 20, y: 0 };
     o.wasser = sbHoehe(SB.strecke, o.x, o.z) - 0.3;
     sbSeeAusheben(o);
     SB.strecke.objekte.push(o); sbHinzu(o); sbAuswahl(o); sbSpeichern();
     return;
   }
-  const p = sbBildMitte();
   const o = { id: sbId('o'), typ, x: sbRaster(p.x), y: 0, z: sbRaster(p.z), dreh: 0, ...extra };
   if (typ === 'gerade') o.laenge = 30;
   if (typ === 'kurve') { o.winkel = 90; o.radius = 36; o.rechts = false; }
   // Straßenteil direkt an das gewählte Straßenteil anhängen
-  if (STRASSE.has(typ) && SB.auswahl && STRASSE.has(SB.auswahl.typ)) {
+  if (anhaengen) {
     const a = sbAusgangWelt(SB.auswahl); o.x = a.x; o.z = a.z; o.dreh = a.dreh;
   }
   SB.strecke.objekte.push(o);
@@ -4909,11 +4930,26 @@ function sbPfadFertig() {
 function sbWerkzeug(w) {
   if (SB.werkzeug === 'pfad' && w !== 'pfad') sbPfadFertig();
   SB.werkzeug = w; SB.wandStart = null;
+  if (w !== 'setzen') SB.setzen = null;
   if (SB.vorschauWand) { SB.scene.remove(SB.vorschauWand); SB.vorschauWand = null; }
-  document.querySelectorAll('#sbPalette button').forEach(b => b.classList.toggle('an', b.dataset.typ === w && !!w));
+  if (SB.geist) { SB.scene.remove(SB.geist); SB.geist = null; }
+  const aktiv = w === 'setzen' ? SB.setzen : null;
+  document.querySelectorAll('#sbPalette button').forEach(b => b.classList.toggle('an', !!w && (aktiv ? (b.dataset.typ === aktiv.typ && !aktiv.extra.modell) || (!!aktiv.extra.modell && (b.dataset.modell || b.dataset.platzModell) === aktiv.extra.modell) : b.dataset.typ === w)));
+  if (w === 'setzen') {   // durchsichtige Vorschau, die der Maus folgt
+    const v = { id: 'vorschau', typ: SB.setzen.typ, x: 0, y: 0, z: 0, dreh: 0, ...SB.setzen.extra };
+    if (v.typ === 'see') v.radius = 20;
+    if (v.typ === 'gerade') v.laenge = 30;
+    if (v.typ === 'kurve') { v.winkel = 90; v.radius = 36; }
+    try {
+      SB.geist = sbBaue(v, SB.strecke);
+      SB.geist.traverse(m => { if (m.material) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.5; m.material.depthWrite = false; } });
+      SB.geist.visible = false; SB.scene.add(SB.geist);
+    } catch (e) { SB.geist = null; }
+  }
   $('#sbHinweis').textContent = w === 'wand' ? 'Wand ziehen: Startpunkt anklicken, dann Endpunkt – weitere Klicks setzen die Wand fort. Esc oder Rechtsklick beendet.'
     : w === 'huegel' ? 'Gelände formen: mit gedrückter linker Maustaste malen. Art, Größe und Stärke des Pinsels rechts einstellen. Esc oder Rechtsklick beendet.'
     : w === 'start' ? 'Start / Ziel: auf die Straße klicken – das Tor dockt dort quer zur Fahrbahn an, in Zeichenrichtung der Straße. Esc oder Rechtsklick bricht ab.'
+    : w === 'setzen' ? 'Klick dorthin, wo das Teil hin soll – weitere Klicks setzen weitere. Esc oder Rechtsklick beendet.'
     : w === 'turbo' ? 'Turbo-Feld: auf die Straße klicken – es legt sich auf die Fahrbahn und zeigt in Fahrtrichtung. Weitere Klicks setzen weitere Felder. Esc oder Rechtsklick beendet.'
     : w === 'pfad' ? 'Straße ziehen: klicken oder mit gedrückter Maustaste ziehen – die Straße folgt der Maus und macht Kurven von selbst. In der Nähe des grünen Startpunkts dockt sie an und schließt die Runde. Esc oder Rechtsklick beendet.' : SB_HILFE;
 }
@@ -4934,7 +4970,7 @@ canvas.addEventListener('pointerdown', e => {
   if (zustand !== 'baukasten') return;
   canvas.setPointerCapture(e.pointerId);
   if (e.button === 2 || e.button === 1) {
-    if (['wand', 'pfad', 'huegel', 'start', 'turbo'].includes(SB.werkzeug) && e.button === 2 && !e.shiftKey) { sbWerkzeug(''); sbPanel('objekt'); return; }
+    if (['wand', 'pfad', 'huegel', 'start', 'turbo', 'setzen'].includes(SB.werkzeug) && e.button === 2 && !e.shiftKey) { sbWerkzeug(''); sbPanel('objekt'); return; }
     sbMaus = { art: e.button === 1 || e.shiftKey ? 'schieben' : 'drehen', x: e.clientX, y: e.clientY };
     return;
   }
@@ -4947,6 +4983,11 @@ canvas.addEventListener('pointerdown', e => {
   const p = sbBodenPunkt(e);
   if (SB.werkzeug === 'start') { if (p) sbStartSetzen(p); return; }
   if (SB.werkzeug === 'turbo') { if (p) sbTurboSetzen(p); return; }
+  if (SB.werkzeug === 'setzen') {
+    const q = sbGelaendePunkt(e), z = SB.setzen;
+    if (q && z) { sbPlatziere(z.typ, z.extra, q); SB.setzen = z; SB.werkzeug = 'setzen'; }
+    return;
+  }
   if (SB.werkzeug === 'pfad') {
     if (!p) return;
     sbPfadPunkt(p, true);
@@ -5023,6 +5064,11 @@ canvas.addEventListener('pointermove', e => {
     if (SB.werkzeug === 'pfad') sbPfadVorschau(p);
   }
   if (sbMaus && sbMaus.art === 'pinsel') { const p = sbGelaendePunkt(e); if (p) sbPinsel(p); return; }
+  if (SB.werkzeug === 'setzen' && SB.geist) {
+    const p = sbGelaendePunkt(e);
+    SB.geist.visible = !!p;
+    if (p) SB.geist.position.set(sbRaster(p.x), sbHoehe(SB.strecke, p.x, p.z), sbRaster(p.z));
+  }
   if (SB.werkzeug === 'huegel') {
     const p = sbGelaendePunkt(e);
     if (SB.vorschauWand) SB.scene.remove(SB.vorschauWand);
@@ -5263,8 +5309,8 @@ $('#sbUi').addEventListener('click', e => {
   } else if (b.id === 'sbZurueck') sbVerlaufSchritt(false);
   else if (b.id === 'sbVor') sbVerlaufSchritt(true);
   else if (b.id === 'sbReset') {
-    if (b.dataset.sicher !== '1') { b.dataset.sicher = '1'; b.textContent = 'Wirklich alles entfernen?'; setTimeout(() => { b.dataset.sicher = ''; b.textContent = 'Strecke zurücksetzen'; }, 3000); return; }
-    b.dataset.sicher = ''; b.textContent = 'Strecke zurücksetzen'; sbZuruecksetzen();
+    if (b.dataset.sicher !== '1') { b.dataset.sicher = '1'; b.textContent = 'Wirklich alles weg?'; setTimeout(() => { b.dataset.sicher = ''; b.textContent = 'Zurücksetzen'; }, 3000); return; }
+    b.dataset.sicher = ''; b.textContent = 'Zurücksetzen'; sbZuruecksetzen();
   }
   else if (b.dataset.akt === 'drehen' && SB.auswahl) sbDrehen(+b.dataset.grad);
   else if (b.dataset.akt === 'andocken' && SB.auswahl) { if (!sbAndocken(SB.auswahl, true)) sage('Keine Straße in der Nähe – schieb es erst auf die Straße.', 3); }
