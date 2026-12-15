@@ -226,7 +226,7 @@ body{background:#000}
     <div class="lgrid">
       <div id="fahrerWahl">
         <h3>Dein Fahrer</h3>
-        <div id="fahrerBild"><canvas id="vorschauCanvas"></canvas><div id="fahrerLeer" class="hide">Platz leer – GLB in den Einstellungen laden</div></div>
+        <div id="fahrerBild"><canvas id="vorschauCanvas"></canvas><div id="fahrerLeer" class="hide">Platz noch frei – kommt bald</div></div>
         <div class="reihe"><button id="fahrerLinks" aria-label="Vorheriger Fahrer">◀</button><div class="name"><span id="fahrerName"></span><small id="fahrerNr"></small></div><button id="fahrerRechts" aria-label="Nächster Fahrer">▶</button></div>
         <h3 class="cupKopf">Cup</h3>
         <div id="cupWahl" role="radiogroup" aria-label="Cup wählen"></div>
@@ -1795,7 +1795,7 @@ async function baueEinst() {
   const fz = [];
   for (let i = 0; i < FAHRER_ANZAHL; i++) {
     const e = await dbGet('fahrer:' + i), f = fahrerListe()[i];
-    fz.push(`<div class="slot"><span><input data-fahrer-name="${i}" value="${esc(f.name)}" maxlength="20" aria-label="Name Platz ${i + 1}"></span><span class="st ${e ? 'ok' : ''}">${e ? esc(e.name) : EINGEBAUTE_FAHRER[i] ? 'eingebaut: ' + esc(EINGEBAUTE_NAMEN[i] || '') : 'leer (Standard-Kart)'}</span><span class="akt"><select data-fahrer-dreh="${i}" title="Drehung des Modells">${[0, 90, 180, 270].map(d => `<option value="${d}" ${+f.dreh === d ? 'selected' : ''}>${d}°</option>`).join('')}</select><select data-fahrer-groesse="${i}" title="Größe des Fahrzeugs">${[0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.5].map(g => `<option value="${g}" ${(+f.groesse || 1) === g ? 'selected' : ''}>${Math.round(g * 100)} %</option>`).join('')}</select><label class="btn" title="Räder des Modells (Namen mit wheel/rad/reifen/tire) bekommen Profilrillen"><input type="checkbox" data-fahrer-profil="${i}" ${f.profil !== false ? 'checked' : ''}> Profil</label><label class="btn">GLB wählen<input type="file" accept=".glb,model/gltf-binary" data-slot="fahrer:${i}"></label>${e ? `<button data-weg="fahrer:${i}">Entfernen</button>` : ''}</span></div>`);
+    fz.push(`<div class="slot"><span><input data-fahrer-name="${i}" value="${esc(f.name)}" maxlength="20" aria-label="Name Platz ${i + 1}"></span><span class="st ${e ? 'ok' : ''}">${e ? esc(e.name) : EINGEBAUTE_FAHRER[i] ? 'eingebaut: ' + esc(EINGEBAUTE_NAMEN[i] || '') : 'leer (Standard-Kart)'}</span><span class="akt"><select data-fahrer-dreh="${i}" title="Drehung des Modells">${[0, 90, 180, 270].map(d => `<option value="${d}" ${+f.dreh === d ? 'selected' : ''}>${d}°</option>`).join('')}</select><select data-fahrer-groesse="${i}" title="Größe des Fahrzeugs">${[0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.5].map(g => `<option value="${g}" ${(+f.groesse || 1) === g ? 'selected' : ''}>${Math.round(g * 100)} %</option>`).join('')}</select><label class="btn" title="Räder des Modells (Namen mit wheel/rad/reifen/tire) bekommen Profilrillen"><input type="checkbox" data-fahrer-profil="${i}" ${f.profil !== false ? 'checked' : ''}> Profil</label></span></div>`);
   }
   $('#fahrerSlots').innerHTML = fz.join('');
   const allg = [
@@ -2566,8 +2566,8 @@ function schildAuswaehlen(sd) {
 
 // ================= Fahrer & Karts (8 Plätze) =================
 const FAHRER_ANZAHL = 8;
-const EINGEBAUTE_FAHRER = { 0: 'standard/yebisu.glb', 1: 'standard/troll.glb', 2: 'standard/maki.glb' };
-const EINGEBAUTE_NAMEN = { 0: 'Yebisu', 1: 'Troll', 2: 'Maki' };
+const EINGEBAUTE_FAHRER = { 0: 'standard/yebisu.glb', 1: 'standard/troll.glb', 2: 'standard/maki.glb', 3: 'standard/metti.glb' };
+const EINGEBAUTE_NAMEN = { 0: 'Yebisu', 1: 'Troll', 2: 'Maki', 3: 'Metti' };
 function fahrerListe() {
   if (!Array.isArray(C.fahrer)) C.fahrer = [];
   for (let i = C.fahrer.length; i < FAHRER_ANZAHL; i++) C.fahrer.push({ name: EINGEBAUTE_NAMEN[i] || 'Fahrer ' + (i + 1), dreh: 0 });

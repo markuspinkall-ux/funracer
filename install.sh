@@ -38,6 +38,7 @@ else
   mkdir -p "$ZIEL/standard" && curl -fsSL "$REPO/standard/yebisu.glb" -o "$ZIEL/standard/yebisu.glb" || true
   curl -fsSL "$REPO/standard/troll.glb" -o "$ZIEL/standard/troll.glb" || true
   curl -fsSL "$REPO/standard/maki.glb" -o "$ZIEL/standard/maki.glb" || true
+  curl -fsSL "$REPO/standard/metti.glb" -o "$ZIEL/standard/metti.glb" || true
 fi
 mkdir -p "$ZIEL/data" "$ZIEL/assets"
 chown -R "$BENUTZER": "$ZIEL"
