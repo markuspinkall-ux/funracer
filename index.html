@@ -6083,7 +6083,7 @@ function sbWerkzeug(w) {
   $('#sbHinweis').textContent = w === 'wand' ? 'Wand ziehen: Startpunkt anklicken, dann Endpunkt – weitere Klicks setzen die Wand fort. Esc oder Rechtsklick beendet.'
     : w === 'huegel' ? 'Gelände formen: mit gedrückter linker Maustaste malen. Art, Größe und Stärke des Pinsels rechts einstellen. Esc oder Rechtsklick beendet.'
     : w === 'start' ? 'Start / Ziel: auf die Straße klicken – das Tor dockt dort quer zur Fahrbahn an, in Zeichenrichtung der Straße. Esc oder Rechtsklick bricht ab.'
-    : w === 'setzen' ? (SB.setzen && (SB.setzen.typ === 'fenster' || SB.setzen.typ === 'tuer') ? 'Fahr mit der Maus an eine Hauswand – das Teil rastet grün in der Wand ein. Klick setzt es, weitere Klicks setzen weitere. Q / E drehen · Esc oder Rechtsklick beendet.'
+    : w === 'setzen' ? (SB.setzen && (SB.setzen.typ === 'fenster' || SB.setzen.typ === 'tuer') ? 'Fahr mit der Maus an eine Hauswand – das Teil rastet grün in der Wand ein. Klick setzt es, weitere Klicks setzen weitere. Bild ↑ / Bild ↓: Höhe (mit Shift in großen Schritten) · Esc oder Rechtsklick beendet.'
       : SB.setzen && SB.setzen.typ === 'dach' ? 'Fahr mit der Maus über ein Haus aus Wänden – das Dach passt sich von selbst an (grün). Klick setzt es. Esc oder Rechtsklick beendet.'
       : 'Klick dorthin, wo das Teil hin soll – weitere Klicks setzen weitere. Q / E drehen (R: 90°) · Esc oder Rechtsklick beendet.')
     : w === 'turbo' ? 'Turbo-Feld: auf die Straße klicken – es legt sich auf die Fahrbahn und zeigt in Fahrtrichtung. Weitere Klicks setzen weitere Felder. Esc oder Rechtsklick beendet.'
@@ -6155,18 +6155,19 @@ function sbKatalogWahl(id) {
   sbKatAnzeigen();
 }
 // Nächste Wand (für Fenster und Türen): Punkt auf der Wand, auf 0,5 m entlang der Wand eingerastet
-function sbNaechsteWand(x, z, max) {
+function sbNaechsteWand(x, z, max, rand = 0) {
   let best = null;
   for (const o of SB.strecke.objekte) {
     if (o.typ !== 'wand' || (SB_WANDART[o.art || ''] || {}).niedrig) continue;
     const ax = o.x, az = o.z, bx = o.x2 ?? o.x, bz = o.z2 ?? o.z + 4, dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
     if (l2 < 0.01) continue;
-    const L = Math.sqrt(l2), t = klemm(Math.round(((x - ax) * dx + (z - az) * dz) / L * 2) / 2 / L, 0, 1);
+    const L = Math.sqrt(l2), r0 = Math.min(rand, L / 2), t = klemm(Math.round(((x - ax) * dx + (z - az) * dz) / L * 2) / 2 / L, r0 / L, 1 - r0 / L);
     const px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz);
     if (d < max && (!best || d < best.d)) best = { d, px, pz, dreh: Math.round(THREE.MathUtils.radToDeg(Math.atan2(dx, dz)) * 10) / 10, o };
   }
   return best;
 }
+function sbTeilBreite(typ, o) { const m = sbMasse({ typ, ...o }).find(x => x[0] === 'breite'); return o.breite || (m ? m[2] : 1); }
 // Zusammenhängende Hauswände (Ecken berühren sich)
 function sbWandGruppen() {
   const W = SB.strecke.objekte.filter(o => o.typ === 'wand' && !(SB_WANDART[o.art || ''] || {}).niedrig);
@@ -6212,7 +6213,7 @@ function sbSetzenLage(p) {
   const z = SB.setzen, typ = z.typ, e = z.extra || {};
   const l = { x: sbRaster(p.x), z: sbRaster(p.z), dreh: SB.setzenDreh || 0, frei: true, extra: null };
   if (typ === 'fenster' || typ === 'tuer') {
-    const w = sbNaechsteWand(p.x, p.z, 2.5);
+    const w = sbNaechsteWand(p.x, p.z, 2.5, sbTeilBreite(SB.setzen.typ, e) / 2 + 0.1);
     if (w) Object.assign(l, { x: w.px, z: w.pz, dreh: w.dreh, frei: false });
   } else if (typ === 'dach') {
     const t = { typ: 'dach', ...e };
@@ -6270,7 +6271,7 @@ function sbHover(e) {
   if (g) { SB.hoverG = g; SB.hover = new THREE.BoxHelper(g, 0xffffff); SB.hover.material.transparent = true; SB.hover.material.opacity = 0.5; SB.scene.add(SB.hover); }
 }
 
-const SB_HILFE = 'Unten ein Teil aus dem Katalog wählen und in die Welt klicken · Rechte Maustaste: Kamera drehen · Mittlere Maustaste oder Shift + Rechts: verschieben · WASD: Kamera fahren · Mausrad: Zoom · Linksklick: auswählen und ziehen · Q / E: drehen (R: 90°) · + / −: Größe · Entf: löschen · Strg+D: kopieren · Strg+Z: zurück · Strg+Y: vor · Esc: abbrechen';
+const SB_HILFE = 'Teil unten wählen und in die Welt klicken · Rechte Maus: drehen · Mitte / Shift + Rechts: schieben · WASD, Mausrad: fahren, zoomen · Ziehen: verschieben (Fenster/Türen gleiten an der Wand) · Bild ↑↓: Höhe · Q / E, R: drehen · + / −: Größe · Entf: löschen · Strg+D: kopieren · Strg+Z / Y: zurück / vor';
 const sbRay = new THREE.Raycaster();
 function sbStrahl(e) { const r = canvas.getBoundingClientRect(); sbRay.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), SB.cam); }
 function sbBodenPunkt(e) { sbStrahl(e); return sbRay.ray.intersectPlane(new THREE.Plane(UP, 0), new THREE.Vector3()); }
@@ -6416,6 +6417,7 @@ canvas.addEventListener('pointermove', e => {
     o.x = sbRaster(sbMaus.ox + p.x - sbMaus.start.x); o.z = sbRaster(sbMaus.oz + p.z - sbMaus.start.z);
     if (o.typ === 'wand') { o.x2 = sbMaus.ox2 + (o.x - sbMaus.ox); o.z2 = sbMaus.oz2 + (o.z - sbMaus.oz); }
     sbEinrasten(o);
+    if (o.typ === 'fenster' || o.typ === 'tuer') { const w = sbNaechsteWand(o.x, o.z, 3, sbTeilBreite(o.typ, o) / 2 + 0.1); if (w) { o.x = w.px; o.z = w.pz; o.dreh = w.dreh; } }
     sbSetzeLage(SB.obj.get(o.id), o); sbMarkieren();
     sbMaus.bewegt = true;
   }
@@ -6439,6 +6441,26 @@ function sbTaste(e) {
   if (SB.werkzeug === 'setzen' && ['KeyQ', 'KeyE', 'KeyR'].includes(e.code)) {
     SB.setzenDreh = ((SB.setzenDreh || 0) + (e.code === 'KeyE' ? -1 : 1) * (e.shiftKey || e.code === 'KeyR' ? 90 : 15) + 360) % 360;
     if (SB.geist) SB.geist.rotation.y = deg(SB.setzenDreh);
+    return;
+  }
+  if (e.code === 'PageUp' || e.code === 'PageDown') {
+    e.preventDefault();
+    const d = (e.code === 'PageUp' ? 1 : -1) * (e.shiftKey ? 0.5 : 0.1), rund = v => Math.round(v * 100) / 100;
+    if (SB.werkzeug === 'setzen' && SB.setzen) {
+      const t = SB.setzen.typ, y = rund((SB.setzen.extra.y || (t === 'dach' ? SB.strecke.wandHoehe || 4 : 0)) + d);
+      SB.setzen.extra = { ...SB.setzen.extra, y: t === 'fenster' || t === 'tuer' ? Math.max(0, y) : y };
+      const pos = SB.geist && SB.geist.position.clone(), rot = SB.geist && SB.geist.rotation.y, an = SB.geist && SB.geist.visible;
+      sbGeistBauen(SB.setzen.typ === 'dach' ? { y: SB.setzen.extra.y } : null);
+      if (SB.geist && pos) { SB.geist.position.set(pos.x, pos.y + d, pos.z); SB.geist.rotation.y = rot; SB.geist.visible = an; }
+      sage('Höhe über Boden: ' + String(SB.setzen.extra.y).replace('.', ',') + ' m', 1.2);
+      return;
+    }
+    const o = SB.auswahl;
+    if (!o || o.typ === 'pfad' || o.typ === 'see') return;
+    o.y = rund((o.y || 0) + d);
+    if (o.typ === 'fenster' || o.typ === 'tuer') o.y = Math.max(0, o.y);
+    sbSetzeLage(SB.obj.get(o.id), o); sbMarkieren(); sbPanel('objekt'); sbSpeichern();
+    sage('Höhe über Boden: ' + String(o.y).replace('.', ',') + ' m', 1.2);
     return;
   }
   if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) { sbDrehen(90); return; }
