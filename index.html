@@ -2931,7 +2931,8 @@ function fahrerInstanz(vorlage, i) {
   }
   const raeder = glbRaeder(halter, fahrerListe()[i].profil !== false);
   let kopf = null;
-  if (fahrerListe()[i].kopf ?? (i !== 2)) try {   // Platz 3 (Formelwagen): Lufthutze hinter dem Helm würde mitdrehen – dort erst auf Wunsch kopf = kopfErkennen(halter); } catch (e) { console.warn('Kopf erkennen', e); }
+  // Platz 3 (Formelwagen): die Lufthutze hinter dem Helm würde mitdrehen – dort nur auf Wunsch
+  if (fahrerListe()[i].kopf ?? (i !== 2)) try { kopf = kopfErkennen(halter); } catch (e) { console.warn('Kopf erkennen', e); }
   return { g: halter, mixer, glbRaeder: raeder, kopf };
 }
 // Drehende Vorschau in der Lobby (zweites Bild im selben Canvas)
