@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Adventure</title>
+<title>SUPA MEDDL RACER</title>
 <meta name="claude:search" content="Kart-Funracer im Browser: Startbildschirm mit steuerbarer Figur, Lobby mit Fahrerwahl, Streckeneditor mit Testfahrt, Items und eigener Musik. Eigene Grafiken und GLB-Modelle lädt man im Einstellungsmenü.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
@@ -437,7 +437,7 @@ async function datei(key, pfade = []) {
 
 const STD_BEREICH = { x: -3, z: -0.3, w: 6, t: 2.6 };
 const STANDARD = {
-  titel: 'Adventure', schwenk: 12, laufbereichAnzeigen: false, titelZoom: 1, logoBreite: 4.6,
+  titel: 'Adventure', schwenk: 12, laufbereichAnzeigen: false, titelZoom: 1, logoBreite: 4.6, logoHoehe: 3.4,
   figurHoehe: 2, schildNeuGroesse: 1.8, schildNeuDreh: 0, schildEinstGroesse: 1.8, schildEinstDreh: 0, perspektive: 0.3, tempo: 1.6, runden: 3, gegner: 7, kiStaerke: 2, kartFarbe: '#e63b2e', musik: 0.15, uebergang: 1.6, titelBereich: { ...STD_BEREICH },
   raeume: [
     { id: 'r1', name: 'Raum 1', farbe: '#2e333d', figurFaktor: 1, zoom: 1, bereich: { ...STD_BEREICH }, hell: 1, flackern: false, flackerStaerke: 0.8, gewitter: false, blitzMin: 4, blitzMax: 12, fenster: null, links: '', rechts: 'r2' },
@@ -618,8 +618,8 @@ async function ladeLogo() {
   if (logo) { scene.remove(logo); logo.material.dispose(); logo = null; }
   if (!tex) return;
   const asp = tex.image.height / tex.image.width;
-  logo = new THREE.Mesh(new THREE.PlaneGeometry(C.logoBreite, C.logoBreite * asp), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
-  logo.position.set(0, 3.4, -2);
+  logo = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(0.3, +C.logoBreite || 4.6), Math.max(0.3, +C.logoBreite || 4.6) * asp), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+  logo.position.set(0, +C.logoHoehe || 3.4, -2);
   logo.renderOrder = 3;
   logo.visible = zustand !== 'spiel';
   scene.add(logo);
@@ -1436,7 +1436,7 @@ function schleife() {
     keyYaw = THREE.MathUtils.clamp(keyYaw + k * dt * 0.8, -1, 1);
     const zielYaw = THREE.MathUtils.clamp(mausX * 0.6 + keyYaw, -1, 1) * deg(C.schwenk);
     pivot.rotation.y += (zielYaw - pivot.rotation.y) * (1 - Math.exp(-3 * dt));
-    if (logo && logo.visible) logo.position.y = 3.4 + Math.sin(zeit * 1.2) * 0.05;
+    if (logo && logo.visible) logo.position.y = (+C.logoHoehe || 3.4) + Math.sin(zeit * 1.2) * 0.05;
     if (!offen()) bewege(p, dt);
     stimmung(dt);
   }
@@ -1770,7 +1770,7 @@ async function baueEinst() {
   }
   $('#fahrerSlots').innerHTML = fz.join('');
   const allg = [
-    ['titel', 'Name (für den Dateinamen des Spielpakets)', 'text'], ['schwenk', 'Kameraschwenk (Grad)', 'number', 1], ['titelZoom', 'Zoom Titelhintergrund', 'number', 0.05],
+    ['titel', 'Name (für den Dateinamen des Spielpakets)', 'text'], ['schwenk', 'Kameraschwenk (Grad)', 'number', 1], ['titelZoom', 'Zoom Titelhintergrund', 'number', 0.05], ['logoBreite', 'Logo: Größe (Breite in m)', 'number', 0.1], ['logoHoehe', 'Logo: Höhe (größere Zahl = weiter oben)', 'number', 0.1],
     ['figurHoehe', 'Figurgröße', 'number', 0.1], ['perspektive', 'Perspektive (0 = gleich groß, 1 = echt)', 'number', 0.05], ['tempo', 'Laufgeschwindigkeit', 'number', 0.1], ['musik', 'Musiklautstärke (0–1)', 'number', 0.05],
     ['schildNeuGroesse', '„Neues Spiel“: Höhe des Modells / Bilds (m)', 'number', 0.1], ['schildNeuDreh', '„Neues Spiel“: Drehung (Grad)', 'number', 15],
     ['schildEinstGroesse', '„Einstellungen“: Höhe des Modells / Bilds (m)', 'number', 0.1], ['schildEinstDreh', '„Einstellungen“: Drehung (Grad)', 'number', 15]
@@ -1856,7 +1856,8 @@ $('#einst').addEventListener('change', async e => {
   if (el.dataset.g) {
     C[el.dataset.g] = wert;
     if (/^schild(Neu|Einst)(Groesse|Dreh)$/.test(el.dataset.g)) { const sd = SCHILDER.find(x => el.dataset.g.startsWith(x.slot)); if (sd) schildGrafik(sd); }
-    if (el.dataset.g === 'titel') ladeLogo();
+    if (el.dataset.g === 'titel' || el.dataset.g === 'logoBreite') ladeLogo();
+    if (el.dataset.g === 'logoHoehe' && logo) logo.position.y = +C.logoHoehe || 3.4;
     if (el.dataset.g === 'figurHoehe') ladeFigur();
     if (el.dataset.g === 'musik') musikLautSetzen();
     if (el.dataset.g === 'schwenk' || el.dataset.g === 'titelZoom') { if (zustand !== 'spiel' && bg) bg.userData.zoom = C.titelZoom; resize(); }
