@@ -4473,6 +4473,12 @@ async function tfStart() {
   TF.laedt = true;
   let vorlage = null;
   try { vorlage = await ladeFahrerModell(fahrerWahl); } catch (e) { console.warn(e); }
+  // Gegner fahren die anderen echten Fahrer (Platzhalter-Kart nur, wenn es keine Modelle gibt)
+  const gegnerVorlagen = [];
+  for (let i = 0; i < FAHRER_ANZAHL; i++) {
+    if (i === fahrerWahl) continue;
+    try { const v = await ladeFahrerModell(i); if (v) gegnerVorlagen.push([v, i]); } catch (e) { console.warn(e); }
+  }
   TF.laedt = false;
   const s = SB.strecke, W = tfWelt(s);
   TF.W = W; TF.s = s;
@@ -4484,7 +4490,8 @@ async function tfStart() {
     const { quer, zurueck } = startPlatz(n);
     const x = st.x - fx * zurueck + fz * quer, z = st.z - fz * zurueck - fx * quer;
     const farbe = spieler ? (C.kartFarbe || KART_FARBEN[0]) : KART_FARBEN[(n + 1) % KART_FARBEN.length];
-    const mod = spieler && vorlage ? glbKart(vorlage, fahrerWahl) : baueKart(farbe);
+    const gv = gegnerVorlagen.length ? gegnerVorlagen[n % gegnerVorlagen.length] : null;
+    const mod = spieler ? (vorlage ? glbKart(vorlage, fahrerWahl) : baueKart(farbe)) : gv ? glbKart(gv[0], gv[1]) : baueKart(farbe);
     mod.g.rotation.order = 'YXZ';
     mod.prop = propellerModell(); mod.prop.position.set(0, 0.55, -1.5); mod.prop.scale.setScalar(0.001); mod.g.add(mod.prop);
     mod.itemHalter = new THREE.Group(); mod.itemHalter.position.set(0, 2.2, -0.9); mod.g.add(mod.itemHalter);
