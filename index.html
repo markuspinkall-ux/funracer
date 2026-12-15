@@ -4508,6 +4508,7 @@ async function tfStart() {
   TF.nebel = SB.scene.fog; TF.himmel = SB.scene.background; TF.unten = false;
   TF.spuren = spurSystem(); SB.scene.add(TF.spuren.mesh);
   TF.aktiv = true; zustand = 'testfahrt';
+  { const gi = SB.scene.getObjectByName('gitter'); if (gi) gi.visible = false; }
   $('#sbUi').classList.add('hide'); $('#tfHud').classList.remove('hide');
   motorStart();
   musikFuerZustand();
@@ -4520,6 +4521,7 @@ function tfEnde() {
   for (const r of TF.W.runde) if (r.umgefahren) sbNeuBauen(r.o);
   for (const ki of TF.W.kisten) if (ki.m) ki.m.visible = true;
   TF.karts = []; TF.aktiv = false;
+  { const gi = SB.scene.getObjectByName('gitter'); if (gi) gi.visible = true; }
   SB.scene.fog = TF.nebel; SB.scene.background = TF.himmel; $('#tfWasser').classList.add('hide');
   motorStop();
   $('#tfHud').classList.add('hide'); $('#sbUi').classList.remove('hide');
@@ -5077,8 +5079,18 @@ function sbBaue(o, strecke) {
   g.userData.obj = o;
   return g;
 }
+// Bauwerke über Senken (Schanze über einen See, Brücke über ein Tal): Höhe an den Enden messen, nicht in der Mitte
+function sbEndenBoden(o, s) {
+  let a, b;
+  if (o.typ === 'schanze') { const m = sbSchanzeMasse(o); a = -m.gap / 2 - m.L; b = m.gap / 2 + m.Ll; }
+  else if (o.typ === 'rampe') { const m = sbSchanzeMasse(o); a = -m.L / 2; b = -m.L / 2; }
+  else if (o.typ === 'bruecke') { const m = sbBrueckeMasse(o); a = -m.L / 2 - m.R; b = -a; }
+  else { const L = (o.laenge || 30) * (o.skala || 1); a = -L / 2; b = L / 2; }
+  const h = lz => { const [dx, dz] = tfWeltRichtung(o, 0, lz); return sbHoehe(s, (o.x || 0) + dx, (o.z || 0) + dz); };
+  return (h(a) + h(b)) / 2;
+}
 function sbSetzeLage(g, o, s = SB.strecke) {
-  const boden = o.typ === 'pfad' || o.typ === 'grind' ? 0 : o.typ === 'see' ? 0 : sbHoehe(s, o.x || 0, o.z || 0);
+  const boden = o.typ === 'pfad' || o.typ === 'grind' ? 0 : o.typ === 'see' ? 0 : ['schanze', 'rampe', 'bruecke', 'tunnel'].includes(o.typ) ? sbEndenBoden(o, s) : sbHoehe(s, o.x || 0, o.z || 0);
   g.position.set(o.x || 0, o.typ === 'see' ? (o.wasser ?? 0) : (o.y || 0) + boden, o.z || 0);
   if (o.typ === 'wand') g.rotation.y = Math.atan2((o.x2 ?? o.x) - o.x, (o.z2 ?? o.z + 4) - o.z);
   else if (o.typ === 'pfad' || o.typ === 'grind') g.rotation.y = 0;
@@ -5384,7 +5396,7 @@ function sbTeile(o) {
         : [{ k: 'traeger', l: 'Träger', f: a === 'stahl' ? '#5b6068' : '#cdc8bf' }, { k: 'pfeiler', l: 'Pfeiler', f: '#bdb7ad' }, { k: 'gelaender', l: 'Geländer', f: '#9aa3ad' }]),
       ...(a === 'stahl' ? [{ k: 'bogen', l: 'Stahl-Fachwerk', f: '#c0392b' }] : []), { k: 'rampe', l: 'Auffahrten', f: a === 'stein' ? '#ffffff' : '#bdb7ad' }];
     case 'laterne': return [{ k: 'haupt', l: 'Mast', f: '#2d3b33' }, { k: 'leuchte', l: 'Leuchte', f: '#fff4cf' }];
-    case 'rampe': case 'schanze': return [{ k: 'haupt', l: 'Fahrbahn', f: '#ffffff' }, { k: 'rand', l: 'Seiten & Kante', f: '#ffffff' }, ...(sbRampeTurbo(o) ? [{ k: 'turbo', l: 'Turbo-Streifen', f: '#ffffff' }] : [])];
+    case 'rampe': case 'schanze': return [{ k: 'haupt', l: 'Fahrbahn', f: '#ffffff' }, { k: 'seite', l: 'Seitenwände', f: '#5b9cff' }, { k: 'rand', l: 'Warnkante', f: '#ffffff' }, ...(sbRampeTurbo(o) ? [{ k: 'turbo', l: 'Turbo-Streifen', f: '#ffffff' }] : [])];
     case 'lava': return [{ k: 'haupt', l: 'Lava', f: '#ffffff' }, { k: 'rand', l: 'Felsrand', f: '#ffffff' }];
     case 'grind': return [{ k: 'haupt', l: 'Stange', f: '#d8dde3' }, { k: 'pfosten', l: 'Pfosten', f: '#3a3f46' }];
     case 'baum': { const f = SB_BAUMFARBE[a || 'laub'] || SB_BAUMFARBE.laub; return [{ k: 'haupt', l: 'Stamm', f: f[1] }, { k: 'krone', l: a === 'palme' ? 'Palmwedel' : a === 'tanne' ? 'Nadeln' : 'Blätter', f: f[0] }]; }
@@ -5868,7 +5880,7 @@ SB_BAU.rampe = SB_BAU.schanze = (g, o) => {
     kanten.push(sbTeil(new THREE.BoxGeometry(B + 0.1, 0.25, 0.5), 0, H - 0.1, gap / 2 + 0.25));
   }
   g.add(sbVerschmolzen(bahn, sbTM(o, 'haupt', { map: S.asphalt, rx: 1, ry: ls / 12, rau: 0.9 })));
-  g.add(sbVerschmolzen(keile, sbTM(o, 'rand', { map: S2.warn, rx: 0.5, ry: 0.5, rau: 0.7 })));
+  g.add(sbVerschmolzen(keile, sbTM(o, 'seite', { map: S2.beton, rx: 0.3, ry: 0.3, rau: 0.6 })));
   g.add(sbVerschmolzen(kanten, sbTM(o, 'rand', { map: S2.warn, rx: B / 2, ry: 1, rau: 0.7 })));
   if (turbo) {
     const tb = B * 0.7, tl = Math.min(ls * 0.7, 9);
