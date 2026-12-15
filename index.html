@@ -2783,8 +2783,9 @@ function baueSchilder() {
     brett.position.y = 1.4; brett.castShadow = true; g.add(brett);
     g.position.set(sd.x, 0, sd.z);
     scene.add(g);
-    Object.assign(sd, { g, brett, mat: brettMat, brettMat, standardTex: tex, teile: [pfosten, brett], modell: null, mixer: null, wackel: 0, nah: false });
-    schildGrafik(sd);
+    Object.assign(sd, { g, brett, mat: brettMat, brettMat, standardTex: tex, teile: [pfosten, brett], modell: null, mixer: null, wackel: 0, nah: false, bereit: false });
+    // Erst zeigen, wenn die eigene Grafik geladen ist – sonst blitzen auf neuen Geräten kurz die Standard-Schilder auf
+    sd.laden = schildGrafik(sd).catch(e => console.warn(e)).finally(() => { sd.bereit = true; });
   }
 }
 function schilderSichtbar() { return zustand === 'titel' && angemeldet(); }
@@ -2792,7 +2793,7 @@ function schilderSchritt(dt) {
   const sicht = schilderSichtbar();
   for (const sd of SCHILDER) {
     if (!sd.g) continue;
-    sd.g.visible = sicht;
+    sd.g.visible = sicht && sd.bereit;
     if (!sd.g.visible) continue;
     sd.nah = SCHILDER[menueIndex] === sd;       // ausgewählt
     sd.mat.emissiveIntensity += ((sd.nah ? 0.3 + Math.sin(zeit * 6) * 0.12 : 0) - sd.mat.emissiveIntensity) * Math.min(1, dt * 8);
@@ -7333,6 +7334,7 @@ $('#paketLaden').addEventListener('change', async e => {
   await Promise.all([ladeTitelbild(), ladeLogo(), ladeFigur()]);
   klemme(figur.position);
   baueSchilder();
+  await Promise.race([Promise.all(SCHILDER.map(sd => sd.laden)), new Promise(res => setTimeout(res, 8000))]);
   bereit = true;
   schleife();
   starte();
