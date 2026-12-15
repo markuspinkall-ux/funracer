@@ -3052,6 +3052,16 @@ function glbRaeder(halter, profil) {
 }
 
 // Funken beim Driften und Turbo-Flamme hinten am Kart
+let kontaktSchattenTex = null;
+function kontaktSchattenBild() {
+  if (kontaktSchattenTex) return kontaktSchattenTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), v = x.createRadialGradient(64, 64, 6, 64, 64, 64);
+  v.addColorStop(0, 'rgba(0,0,0,0.85)'); v.addColorStop(0.55, 'rgba(0,0,0,0.6)'); v.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = v; x.fillRect(0, 0, 128, 128);
+  kontaktSchattenTex = new THREE.CanvasTexture(c); kontaktSchattenTex.colorSpace = THREE.SRGBColorSpace;
+  return kontaktSchattenTex;
+}
 function kartEffekte(g, hinten) {
   const funken = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.9 }));
   funken.position.set(0, 0.25, -hinten); funken.visible = false; g.add(funken);
@@ -4023,6 +4033,11 @@ async function tfStart() {
     mod.prop = propellerModell(); mod.prop.position.set(0, 0.55, -1.5); mod.prop.scale.setScalar(0.001); mod.g.add(mod.prop);
     mod.itemHalter = new THREE.Group(); mod.itemHalter.position.set(0, 2.2, -0.9); mod.g.add(mod.itemHalter);
     SB.scene.add(mod.g);
+    // Kontaktschatten direkt unter dem Fahrzeug (wie bei Mario Kart) – sonst wirkt es, als würde es schweben
+    { mod.g.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(mod.g, true), gr = bx.getSize(new THREE.Vector3());
+      mod.schatten = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: kontaktSchattenBild(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+      mod.schattenGroesse = [Math.max(1.4, Math.min(gr.x, 3.5)) * 1.25, Math.max(2, Math.min(gr.z, 5)) * 1.18];
+      mod.schatten.renderOrder = 4; SB.scene.add(mod.schatten); }
     const y = tfBoden(W, s, x, z, 50).y;
     const k = { spieler, mod, farbe, x, y, z, vx: 0, vz: 0, vy: 0, kurs: st.kurs, luft: false, hop: false, drift: 0, driftLad: 0, driftAlt: false, boost: 0, item: '', art: 'asphalt',
       hangVor: 0, pitch: 0, roll: 0, gier: 0, trafo: 0, roulette: 0, lenkWeich: 0, radTempo: 0, naechstes: null, sicherZeit: 0, sicher: { x, z, y, kurs: st.kurs }, koennen: spieler ? 1 : 0.84 + Math.random() * 0.1, spur: (Math.random() - 0.5) * 0.8, wegIdx: 0 };
@@ -4044,7 +4059,7 @@ async function tfStart() {
 }
 function tfEnde() {
   if (!TF.aktiv) return;
-  for (const k of TF.karts) SB.scene.remove(k.mod.g);
+  for (const k of TF.karts) { SB.scene.remove(k.mod.g); if (k.mod.schatten) SB.scene.remove(k.mod.schatten); }
   if (TF.spuren) { SB.scene.remove(TF.spuren.mesh); TF.spuren.mesh.geometry.dispose(); TF.spuren = null; }
   for (const r of TF.W.runde) if (r.umgefahren) sbNeuBauen(r.o);
   for (const ki of TF.W.kisten) if (ki.m) ki.m.visible = true;
@@ -4105,7 +4120,15 @@ function tfModell(k, e, dt) {
   k.pitch += (pitchZiel - k.pitch) * glatt; k.roll += (rollZiel - k.roll) * glatt;
   k.gier += ((k.drift ? -k.drift * 0.38 : 0) - k.gier) * (1 - Math.exp(-dt * 8));
   const g = k.mod.g;
-  g.position.set(k.x, k.y, k.z);
+  g.position.set(k.x, k.y - 0.03, k.z);   // Reifen sitzen minimal eingefedert auf
+  if (k.mod.schatten) {
+    const boden = tfBoden(W, s, k.x, k.z, k.y + 0.5).y, hoch = Math.max(0, k.y - boden), [sb, sl] = k.mod.schattenGroesse, f = 1 / (1 + hoch * 0.35);
+    k.mod.schatten.position.set(k.x, boden + 0.04, k.z);
+    k.mod.schatten.rotation.set(k.pitch * 0.8, k.kurs + k.gier, k.roll * 0.8, 'YXZ');
+    k.mod.schatten.scale.set(sb * f, 1, sl * f);
+    k.mod.schatten.material.opacity = 0.75 * Math.max(0.25, f);
+    k.mod.schatten.visible = g.visible;
+  }
   g.rotation.set(k.pitch, k.kurs + k.gier, k.roll);
   // Räder: beim kräftigen Anfahren drehen sie durch, beim harten Bremsen blockieren sie fast
   let radSoll = vf;
@@ -4163,7 +4186,7 @@ function tfKamera(dt) {
   const v = Math.hypot(k.vx, k.vz), fov = 70 + (k.boost > 0 ? 10 : 0) + Math.max(0, v - 20) * 0.3;
   TF.cam.fov += (fov - TF.cam.fov) * Math.min(1, dt * 4); TF.cam.updateProjectionMatrix();
   const l = SB.scene.getObjectByName('umgebung');
-  if (l) { const sonne = l.children.find(c => c.isDirectionalLight); if (sonne) { sonne.position.set(k.x + 60, k.y + 120, k.z + 40); sonne.target.position.set(k.x, k.y, k.z); } }
+  if (l) { const sonne = l.children.find(c => c.isDirectionalLight); if (sonne) { sonne.position.set(k.x + 22, k.y + 120, k.z + 14); sonne.target.position.set(k.x, k.y, k.z); } }   // steile Sonne: Schatten fällt unters Fahrzeug
   motorTon({ tempo: v, boost: k.boost });
 }
 let tfHudAlt = '';
