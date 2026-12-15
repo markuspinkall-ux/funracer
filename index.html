@@ -368,7 +368,7 @@ body{background:#000}
   <div class="tempo" id="tfTempo">0 km/h</div>
   <img id="tfPlatz" class="hide" alt="Platz">
   <canvas id="tfKarte" width="220" height="220"></canvas>
-  <div class="tfHilfe">Gas: ↑ / W / Ⓐ / RT · Bremse: ↓ / S / Ⓑ / LT · Lenken: ← → / Stick · Hüpfen &amp; Driften: Leertaste / RB (beim Landen lenken; im Drift gegenlenken = weiter, zur Kurve = enger) · Item (aus der Kiste): E / LB · R: zurück auf die Strecke · Esc / Start: zurück zum Editor</div>
+  <div class="tfHilfe">Gas: ↑ / W / Ⓐ / RT · Bremse: ↓ / S / Ⓑ / LT · Lenken: ← → / Stick · Sprung: Leertaste / Ⓧ · Drift: Shift / RB halten + lenken (gegenlenken = weiter, zur Kurve = enger) · Grind-Stange: draufspringen, Sprung = runter · Item: E / LB / Ⓨ · R: zurück auf die Strecke · Esc / Start: zurück zum Editor</div>
 </div>
 <div id="spieler" class="hide"><span>👤 <b id="spName"></b></span><button id="abmelden">Abmelden</button></div>
 
@@ -1684,7 +1684,7 @@ function schleife() {
   menueSteuern(p);
   tweensUpdate(dt);
   if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) $('#msg').style.opacity = 0; }
-  if (zustand === 'testfahrt' || zustand === 'baukasten') SB_LW.schritt(dt);
+  if (zustand === 'testfahrt' || zustand === 'baukasten') { SB_LW.schritt(dt); sbLavaSchritt(dt); }
   if (zustand === 'testfahrt' && TF.aktiv) {
     tfSchritt(dt);
     renderer.render(SB.scene, TF.cam);
@@ -2047,7 +2047,7 @@ async function baueEinst() {
   const fz = [];
   for (let i = 0; i < FAHRER_ANZAHL; i++) {
     const e = await dbGet('fahrer:' + i), f = fahrerListe()[i];
-    fz.push(`<div class="slot"><span><input data-fahrer-name="${i}" value="${esc(f.name)}" maxlength="20" aria-label="Name Platz ${i + 1}"></span><span class="st ${e ? 'ok' : ''}">${e ? esc(e.name) : EINGEBAUTE_FAHRER[i] ? 'eingebaut: ' + esc(EINGEBAUTE_NAMEN[i] || '') : 'leer (Standard-Kart)'}</span><span class="akt"><select data-fahrer-dreh="${i}" title="Drehung des Modells">${[0, 90, 180, 270].map(d => `<option value="${d}" ${+f.dreh === d ? 'selected' : ''}>${d}°</option>`).join('')}</select><select data-fahrer-groesse="${i}" title="Größe des Fahrzeugs">${[0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.5].map(g => `<option value="${g}" ${(+f.groesse || 1) === g ? 'selected' : ''}>${Math.round(g * 100)} %</option>`).join('')}</select><label class="btn" title="Räder des Modells (Namen mit wheel/rad/reifen/tire) bekommen Profilrillen"><input type="checkbox" data-fahrer-profil="${i}" ${f.profil !== false ? 'checked' : ''}> Profil</label><label class="btn">GLB wählen<input type="file" accept=".glb,model/gltf-binary" data-slot="fahrer:${i}"></label>${e ? `<button data-weg="fahrer:${i}">Entfernen</button>` : ''}</span></div>`);
+    fz.push(`<div class="slot"><span><input data-fahrer-name="${i}" value="${esc(f.name)}" maxlength="20" aria-label="Name Platz ${i + 1}"></span><span class="st ${e ? 'ok' : ''}">${e ? esc(e.name) : EINGEBAUTE_FAHRER[i] ? 'eingebaut: ' + esc(EINGEBAUTE_NAMEN[i] || '') : 'leer (Standard-Kart)'}</span><span class="akt"><select data-fahrer-dreh="${i}" title="Drehung des Modells">${[0, 90, 180, 270].map(d => `<option value="${d}" ${+f.dreh === d ? 'selected' : ''}>${d}°</option>`).join('')}</select><select data-fahrer-groesse="${i}" title="Größe des Fahrzeugs">${[0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.5].map(g => `<option value="${g}" ${(+f.groesse || 1) === g ? 'selected' : ''}>${Math.round(g * 100)} %</option>`).join('')}</select><label class="btn" title="Räder des Modells (Namen mit wheel/rad/reifen/tire) bekommen Profilrillen"><input type="checkbox" data-fahrer-profil="${i}" ${f.profil !== false ? 'checked' : ''}> Profil</label><label class="btn" title="Der Kopf schaut in Kurven mit hinein (wird automatisch gesucht)"><input type="checkbox" data-fahrer-kopf="${i}" ${(f.kopf ?? (i !== 2)) ? 'checked' : ''}> Kopf</label><label class="btn">GLB wählen<input type="file" accept=".glb,model/gltf-binary" data-slot="fahrer:${i}"></label>${e ? `<button data-weg="fahrer:${i}">Entfernen</button>` : ''}</span></div>`);
   }
   $('#fahrerSlots').innerHTML = fz.join('');
   const allg = [
@@ -2111,6 +2111,7 @@ $('#einst').addEventListener('change', async e => {
     fahrerListe()[i].profil = el.checked; speichere(); if (i === fahrerWahl) vorschauLaden();
     return;
   }
+  if (el.dataset.fahrerKopf != null) { fahrerListe()[+el.dataset.fahrerKopf].kopf = el.checked; speichere(); return; }
   if (el.dataset.fahrerGroesse != null) {
     const i = +el.dataset.fahrerGroesse;
     fahrerListe()[i].groesse = +el.value; speichere(); if (i === fahrerWahl) vorschauLaden();
@@ -2251,11 +2252,11 @@ const PAD_SVG = `<svg id="padBild" viewBox="0 0 560 300" xmlns="http://www.w3.or
 const STEUERUNG = {
   pad: [['Startbildschirm', [['Linker Stick / Steuerkreuz', '„Neues Spiel“ oder „Einstellungen“ auswählen'], ['A', 'Bestätigen'], ['Rechter Stick', 'Figur herumlaufen lassen (nur Spaß)'], ['X / Y', 'Schlag / Kick (nur Spaß)'], ['Menü', 'Einstellungen öffnen']]],
         ['Lobby', [['Steuerkreuz ← →', 'Fahrer wechseln'], ['B / View', 'Lobby schließen']]],
-        ['Fahren', [['RT oder A', 'Gas'], ['LT oder B', 'Bremse / rückwärts'], ['Linker Stick', 'Lenken'], ['RB', 'Hüpfen – beim Landen lenken = Driften, loslassen = Mini-Turbo'], ['Stick im Drift', 'Zur Kurve = enger, gegenlenken = weiter (Spur korrigieren)'], ['LB oder X', 'Item benutzen'], ['Menü', 'Pause / zurück']]],
+        ['Fahren', [['RT oder A', 'Gas'], ['LT oder B', 'Bremse / rückwärts'], ['Linker Stick', 'Lenken'], ['X', 'Springen (auch auf Grind-Stangen, nochmal = runter)'], ['RB halten + lenken', 'Driften, loslassen = Mini-Turbo'], ['Stick im Drift', 'Zur Kurve = enger, gegenlenken = weiter (Spur korrigieren)'], ['LB oder Y', 'Item benutzen'], ['Menü', 'Pause / zurück']]],
         ['Fenster', [['B / View', 'Einstellungen schließen']]]],
   tasten: [['Startbildschirm', [['← → / ↑ ↓', 'Auswählen'], ['Enter / Leertaste', 'Bestätigen'], ['W A S D / Mausklick auf den Boden', 'Figur bewegen (nur Spaß)'], ['Rechte / mittlere Maustaste', 'Schlag / Kick (nur Spaß)'], ['M', 'Ton an / aus']]],
            ['Lobby', [['← →', 'Fahrer wechseln'], ['Esc', 'Lobby schließen']]],
-           ['Fahren', [['↑ / W', 'Gas'], ['↓ / S', 'Bremse / rückwärts'], ['← → / A D', 'Lenken'], ['Leertaste / Shift', 'Hüpfen & Driften'], ['← → im Drift', 'Zur Kurve = enger, gegenlenken = weiter'], ['E / Strg', 'Item benutzen'], ['Esc / P', 'Pause / zurück']]]]
+           ['Fahren', [['↑ / W', 'Gas'], ['↓ / S', 'Bremse / rückwärts'], ['← → / A D', 'Lenken'], ['Leertaste', 'Springen (auch auf Grind-Stangen, nochmal = runter)'], ['Shift halten + lenken', 'Driften, loslassen = Mini-Turbo'], ['← → im Drift', 'Zur Kurve = enger, gegenlenken = weiter'], ['E / Strg', 'Item benutzen'], ['Esc / P', 'Pause / zurück']]]]
 };
 let stTab = 'pad', controllerBildUrl = '';
 async function ladeControllerBild() {
@@ -2850,6 +2851,58 @@ function ladeFahrerModell(i) {
   })());
   return fahrerCache.get(i);
 }
+
+// ---------- Kopf geht mit in die Kurve ----------
+// Die Fahrer-Modelle sind starr (keine Knochen). Der Kopf wird deshalb automatisch gesucht (höchste Stelle
+// in der Mitte des Fahrzeugs) und im Shader weich mitgedreht: in die Kurve schauen und leicht hineinlehnen.
+function kopfErkennen(halter) {
+  halter.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(halter.matrixWorld).invert(), v = new THREE.Vector3(), P = [], meshes = [];
+  halter.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && o.geometry && o.geometry.attributes.position && !RAD_NAME.test(o.name || '')) meshes.push(o); });
+  for (const m of meshes) {
+    const pos = m.geometry.attributes.position, schritt = Math.max(1, Math.floor(pos.count / 6000));
+    const mat = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
+    for (let i = 0; i < pos.count; i += schritt) { v.fromBufferAttribute(pos, i).applyMatrix4(mat); P.push(v.x, v.y, v.z); }
+  }
+  if (P.length < 30) return null;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < P.length; i += 3) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y1 = Math.max(y1, P[i + 1]); z0 = Math.min(z0, P[i + 2]); z1 = Math.max(z1, P[i + 2]); }
+  const cx = (x0 + x1) / 2, W = x1 - x0, L = z1 - z0, H = y1;
+  const mitte = i => Math.abs(P[i] - cx) < W * 0.2 && P[i + 2] > z0 + L * 0.12 && P[i + 2] < z1 - L * 0.12;
+  let T = -Infinity;
+  for (let i = 0; i < P.length; i += 3) if (mitte(i) && P[i + 1] > T) T = P[i + 1];
+  if (!isFinite(T) || T < H * 0.45) return null;
+  const R = klemm(H * 0.13, 0.12, 0.32);
+  let sx = 0, sz = 0, n = 0;
+  for (let i = 0; i < P.length; i += 3) if (mitte(i) && P[i + 1] > T - R * 0.8) { sx += P[i]; sz += P[i + 2]; n++; }
+  const hx = sx / n, hz = sz / n;
+  const kopf = { w: { value: 0 }, n: { value: 0 } };
+  // Je Teil eigenes Material mit dem Kopf-Shader (Mitte, Drehpunkt und Achsen in den Koordinaten des Teils)
+  for (const m of meshes) {
+    const toLocal = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld).invert();
+    const M = new THREE.Vector3(hx, T - R, hz).applyMatrix4(toLocal), Pv = new THREE.Vector3(hx, T - 2.2 * R, hz).applyMatrix4(toLocal);
+    const nm = new THREE.Matrix3().setFromMatrix4(toLocal);
+    const U = new THREE.Vector3(0, 1, 0).applyMatrix3(nm), F = new THREE.Vector3(0, 0, 1).applyMatrix3(nm), sk = U.length();
+    U.normalize(); F.normalize();
+    // Teile, die weit weg vom Kopf liegen, bleiben unverändert
+    m.geometry.computeBoundingBox();
+    if (m.geometry.boundingBox.distanceToPoint(M) > R * 1.8 * sk) continue;
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    const neu = mats.map(alt => {
+      const mat = alt.clone();
+      mat.onBeforeCompile = sh => {
+        Object.assign(sh.uniforms, { uKM: { value: M }, uKP: { value: Pv }, uKU: { value: U }, uKF: { value: F }, uKR: { value: R * sk }, uKW: kopf.w, uKN: kopf.n });
+        sh.vertexShader = 'uniform vec3 uKM, uKP, uKU, uKF; uniform float uKR, uKW, uKN;\nvec3 kRot(vec3 v, vec3 a, float w) { return v * cos(w) + cross(a, v) * sin(w) + a * dot(a, v) * (1.0 - cos(w)); }\nfloat kGew(vec3 p) { return 1.0 - smoothstep(uKR * 0.95, uKR * 1.75, distance(p, uKM)); }\n' + sh.vertexShader
+          .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n{ float kg = kGew(position); if (kg > 0.0) objectNormal = kRot(kRot(objectNormal, uKU, uKW * kg), uKF, uKN * kg); }')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float kg = kGew(position); if (kg > 0.0) { vec3 d = transformed - uKP; d = kRot(kRot(d, uKU, uKW * kg), uKF, uKN * kg); transformed = uKP + d; } }');
+      };
+      mat.customProgramCacheKey = () => 'kopf-mit';
+      return mat;
+    });
+    m.material = Array.isArray(m.material) ? neu : neu[0];
+  }
+  return kopf;
+}
 // Kopie des Modells, auf Kartlänge 2,6 m gebracht, Unterkante auf dem Boden
 function fahrerInstanz(vorlage, i) {
   const m = SkeletonUtils.clone(vorlage.szene);
@@ -2876,7 +2929,10 @@ function fahrerInstanz(vorlage, i) {
     const clip = vorlage.clips.find(c => /idle|steh|sit|fahr|drive/i.test(c.name)) || vorlage.clips[0];
     mixer.clipAction(clip).play();
   }
-  return { g: halter, mixer, glbRaeder: glbRaeder(halter, fahrerListe()[i].profil !== false) };
+  const raeder = glbRaeder(halter, fahrerListe()[i].profil !== false);
+  let kopf = null;
+  if (fahrerListe()[i].kopf ?? (i !== 2)) try {   // Platz 3 (Formelwagen): Lufthutze hinter dem Helm würde mitdrehen – dort erst auf Wunsch kopf = kopfErkennen(halter); } catch (e) { console.warn('Kopf erkennen', e); }
+  return { g: halter, mixer, glbRaeder: raeder, kopf };
 }
 // Drehende Vorschau in der Lobby (zweites Bild im selben Canvas)
 const VS = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(32, 1.4, 0.1, 60), halter: new THREE.Group(), geladen: -1, mixer: null };
@@ -3422,7 +3478,7 @@ function kartEffekte(g, hinten) {
 }
 function glbKart(vorlage, platz) {
   const f = fahrerInstanz(vorlage, platz);
-  return { g: f.g, raeder: [], glbRaeder: f.glbRaeder || [], mixer: f.mixer, ...kartEffekte(f.g, 1.3) };
+  return { g: f.g, raeder: [], glbRaeder: f.glbRaeder || [], mixer: f.mixer, kopf: f.kopf, ...kartEffekte(f.g, 1.3) };
 }
 
 // ---------- Rennen starten / beenden ----------
@@ -3526,9 +3582,10 @@ function rennEingabe() {
   let bremse = Math.max(b(1) ? 1 : 0, wert(6));
   if (tasten.has('ArrowUp') || tasten.has('KeyW')) gas = 1;
   if (tasten.has('ArrowDown') || tasten.has('KeyS')) bremse = 1;
-  const drift = b(5) || tasten.has('Space') || tasten.has('ShiftLeft');
-  const item = neu(4) || neu(2) || tastenNeu('KeyE') || tastenNeu('ControlLeft');
-  return { lenk, gas, bremse, drift, item, start: neu(9) || tastenNeu('Escape') || tastenNeu('KeyP'), a: neu(0) || tastenNeu('Enter'), hoch: neu(12) || tastenNeu('ArrowUp'), runter: neu(13) || tastenNeu('ArrowDown'), b: neu(1) };
+  const drift = b(5) || tasten.has('ShiftLeft') || tasten.has('ShiftRight');
+  const sprung = neu(2) || tastenNeu('Space');
+  const item = neu(4) || neu(3) || tastenNeu('KeyE') || tastenNeu('ControlLeft');
+  return { lenk, gas, bremse, drift, sprung, item, start: neu(9) || tastenNeu('Escape') || tastenNeu('KeyP'), a: neu(0) || tastenNeu('Enter'), hoch: neu(12) || tastenNeu('ArrowUp'), runter: neu(13) || tastenNeu('ArrowDown'), b: neu(1) };
 }
 const tastenAlt = new Set();
 function tastenNeu(code) { const n = tasten.has(code) && !tastenAlt.has(code); return n; }
@@ -3866,7 +3923,7 @@ function tfWeltRichtung(o, lx, lz) { const t = deg(o.dreh || 0), c = Math.cos(t)
 
 // Fahrwelt aus der Strecke: befahrbare Flächen, Wände, Hindernisse, Turbo-Felder, Kisten, Seen
 function tfWelt(s) {
-  const W = { flaechen: [], spuren: [], karte: [], waende: [], kloetze: [], runde: [], turbos: [], kisten: [], seen: [], wege: [], start: null, drinnen: s.umgebung === 'raum' };
+  const W = { flaechen: [], spuren: [], karte: [], waende: [], kloetze: [], runde: [], turbos: [], boosts: [], lava: [], abgruende: [], grinds: [], kisten: [], seen: [], wege: [], start: null, drinnen: s.umgebung === 'raum' };
   for (const o of s.objekte) {
     const g = SB.obj.get(o.id), gx = o.x || 0, gz = o.z || 0;
     const gy = g ? g.position.y : (o.y || 0) + sbHoehe(s, gx, gz);
@@ -3961,6 +4018,10 @@ function tfWelt(s) {
         if (u.flaeche) { const f = u.flaeche; W.flaechen.push((x, z) => { const [lx, lz] = tfLokal(o, x, z, gx, gz), y = f(lx, lz); return y == null ? null : [gy + y, 'asphalt']; }); }
         for (const w of u.waende || []) { const [ax, az] = tfWeltRichtung(o, w[0], w[1]), [bx, bz] = tfWeltRichtung(o, w[2], w[3]); W.waende.push({ ax: gx + ax, az: gz + az, bx: gx + bx, bz: gz + bz, unten: gy + (w.length > 5 ? w[4] : 0), oben: gy + (w.length > 5 ? w[5] : w[4]) }); }
         for (const [lx, lz, r, h] of u.kreise || []) { const [dx, dz] = tfWeltRichtung(o, lx, lz); W.runde.push({ o, g, x: gx + dx, z: gz + dz, y: gy, r, hoch: h, art: 'fest' }); }
+        if (u.boost) W.boosts.push({ o, gx, gz, gy, b: u.boost });
+        if (u.abgrund) W.abgruende.push({ o, gx, gz, gy, ...u.abgrund });
+        if (u.grind) { const P = u.grind.P.map(([x, y, z]) => [x + gx, y + gy, z + gz]), cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2])); if (P.length > 1) W.grinds.push({ P, cum, L: cum[cum.length - 1], seite: u.grind.seite || 1 }); }
+        if (u.lava) W.lava.push({ o, gx, gz, gy, hb: u.lava[0], hl: u.lava[1], r: u.lava[2] });
         if (u.karte) W.karte.push({ P: u.karte.P.map(([lx, lz]) => { const [dx, dz] = tfWeltRichtung(o, lx, lz); return [gx + dx, gz + dz]; }), b: u.karte.b });
       }
     }
@@ -4031,6 +4092,12 @@ function tfKollisionen(k, W) {
 
 // Ein Physik-Schritt für ein Kart
 function tfFahre(k, e, dt, W, s) {
+  if (k.lava > 0) {   // versinkt gerade in der Lava
+    k.lava -= dt; k.vx *= 0.9; k.vz *= 0.9; k.x += k.vx * dt; k.z += k.vz * dt; k.y -= dt * 0.7;
+    if (k.lava <= 0) { k.lava = 0; tfZurueck(k); }
+    return;
+  }
+  if (k.grind) { tfGrinden(k, e, dt); return; }
   const U = UNTERGRUND[k.art] || UNTERGRUND.asphalt;
   const driftNeu = e.drift && !k.driftAlt; k.driftAlt = e.drift;
   // Lenken dreht nur das Kart – die Bewegung folgt über den Grip (so entsteht Rutschen)
@@ -4062,8 +4129,10 @@ function tfFahre(k, e, dt, W, s) {
     const gesamt = Math.hypot(vf, vl);                      // über Höchsttempo (Untergrund, Turbo vorbei): sanft abbremsen
     if (gesamt > max) { const f = 1 + (max / gesamt - 1) * Math.min(1, dt * (k.art === 'wasser' ? 3 : 1.5)); vf *= f; vl *= f; }
     k.vx = fx * vf + fz * vl; k.vz = fz * vf - fx * vl;
-    // Hüpfen: Driftknopf drücken – wer bei der Landung lenkt, driftet
-    if (driftNeu && vf > 6) { k.vy = 5.5; k.luft = true; k.hop = true; if (k.spieler) sound('hop'); }
+    // Springen: eigene Taste (Leertaste / Ⓧ) – hoch genug für Grind-Stangen
+    if (e.sprung) { k.vy = 7.2; k.luft = true; k.hop = true; if (k.spieler) sound('hop'); }
+    // Driften: eigene Taste (Shift / RB) gedrückt halten und lenken – ohne Hüpfer
+    else if (e.drift && !k.drift && Math.abs(e.lenk) > 0.3 && vf > 8) { k.drift = Math.sign(e.lenk); k.driftLad = 0; }
     // Drift beenden: Mini-Turbo je nach Ladezeit
     if (k.drift && (!e.drift || vf < 7)) {
       const stufe = DRIFT_STUFEN.find(([zeitBis]) => k.driftLad >= zeitBis);
@@ -4082,6 +4151,7 @@ function tfFahre(k, e, dt, W, s) {
   const b = tfBoden(W, s, k.x, k.z, k.y);
   if (k.luft) {
     k.vy -= G * dt; k.y += k.vy * dt;
+    if (k.vy < 1 && W.grinds.length && tfGrindFangen(W, k)) return;
     if (k.y <= b.y) {
       if (k.vy < -12) { if (k.spieler) { sound('aufprall'); TF.wackeln = Math.min(0.4, -k.vy * 0.015); } k.vx *= 0.95; k.vz *= 0.95; }
       k.y = b.y; k.vy = 0; k.luft = false;
@@ -4105,6 +4175,28 @@ function tfFahre(k, e, dt, W, s) {
     if (Math.abs(k.y - t.gy) > 2.5) continue;
     const [lx, lz] = tfLokal(t.o, k.x, k.z, t.gx, t.gz);
     if (Math.abs(lx) <= 2.6 && Math.abs(lz) <= 3.6) { if (k.boost < 0.4 && k.spieler) sound('turbo'); k.boost = Math.max(k.boost, 1.2); }
+  }
+  for (const t of W.boosts) {
+    if (k.luft) continue;
+    const [lx, lz] = tfLokal(t.o, k.x, k.z, t.gx, t.gz), [cx, cz, hb, hl] = t.b;
+    if (Math.abs(lx - cx) <= hb && Math.abs(lz - cz) <= hl) { if (k.boost < 0.4 && k.spieler) sound('turbo'); k.boost = Math.max(k.boost, 1.2); }
+  }
+  // Lava: versinken, 2 Sekunden verlieren, zurück auf die Strecke
+  if (!k.luft && tfInLava(W, k.x, k.z, k.y)) {
+    k.lava = 2; k.vx *= 0.2; k.vz *= 0.2; k.vy = 0; k.boost = 0; k.drift = 0; k.driftLad = 0;
+    if (k.spieler) { sound('aufprall'); zeigeCountdown('Lava! −2 Sekunden'); TF.wackeln = 0.35; }
+    return;
+  }
+  // Zu kurz gesprungen: unten in der Lücke einer Sprungschanze
+  for (const a of W.abgruende) {
+    if (k.y > a.gy + a.h) continue;
+    const [lx, lz] = tfLokal(a.o, k.x, k.z, a.gx, a.gz);
+    if (Math.abs(lx) > a.b || lz < a.z0 || lz > a.z1) continue;
+    const [dx, dz] = tfWeltRichtung(a.o, a.zurueck[0], a.zurueck[1]), kurs = deg(a.o.dreh || 0) + (a.o.gedreht ? Math.PI : 0) * 0;
+    k.sicher = { x: a.gx + dx, z: a.gz + dz, y: a.gy + sbHoehe(s, a.gx + dx, a.gz + dz) - sbHoehe(s, a.gx, a.gz), kurs: deg(a.o.dreh || 0) };
+    k.lava = 2; k.vx *= 0.3; k.vz *= 0.3; k.vy = 0; k.boost = 0; k.drift = 0; k.driftLad = 0;
+    if (k.spieler) { sound('platsch'); zeigeCountdown('Zu kurz! −2 Sekunden'); }
+    return;
   }
   for (const ki of W.kisten) {
     if (ki.weg > 0 || (k.x - ki.x) ** 2 + (k.z - ki.z) ** 2 > 3.6 || Math.abs(k.y + 0.6 - ki.y) > 2) continue;
@@ -4133,7 +4225,7 @@ function tfItemZeigen(k) {
 }
 function tfZurueck(k) {
   const p = k.sicher;
-  Object.assign(k, { x: p.x, z: p.z, y: p.y + 0.5, kurs: p.kurs, vx: 0, vz: 0, vy: 0, luft: true, drift: 0, driftLad: 0, boost: 0, hop: false });
+  Object.assign(k, { x: p.x, z: p.z, y: p.y + 0.5, kurs: p.kurs, vx: 0, vz: 0, vy: 0, luft: true, drift: 0, driftLad: 0, boost: 0, hop: false, grind: null, lava: 0 });
   if (k.spieler) zeigeCountdown('Zurück auf die Strecke');
 }
 
@@ -4211,7 +4303,12 @@ function tfKi(k, W) {
   const v = Math.hypot(k.vx, k.vz), vor = Math.round(7 + v * 0.5);
   const i = (best + vor) % n, j = (i + 1) % n;
   const tx = P[j][0] - P[i][0], tz = P[j][2] - P[i][2], tl = Math.hypot(tx, tz) || 1;
-  const zx = P[i][0] + tz / tl * k.spur * weg.hw, zz = P[i][2] - tx / tl * k.spur * weg.hw;
+  let spur = k.spur;
+  if (W.lava.length) for (const sp of [k.spur, -0.75, 0.75, -0.45, 0.45, 0]) {
+    const tx2 = P[i][0] + tz / tl * sp * weg.hw, tz2 = P[i][2] - tx / tl * sp * weg.hw, mx = (tx2 + k.x) / 2, mz = (tz2 + k.z) / 2;
+    if (!tfInLava(W, tx2, tz2) && !tfInLava(W, mx, mz)) { spur = sp; break; }
+  }
+  const zx = P[i][0] + tz / tl * spur * weg.hw, zz = P[i][2] - tx / tl * spur * weg.hw;
   let diff = Math.atan2(zx - k.x, zz - k.z) - k.kurs; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
   const a = P[best], b2 = P[(best + 30) % n], c = P[(best + 31) % n], d2 = P[(best + 1) % n];
   const t1 = Math.atan2(d2[0] - a[0], d2[2] - a[2]), t2 = Math.atan2(c[0] - b2[0], c[2] - b2[2]);
@@ -4440,7 +4537,7 @@ function tfSchritt(dt) {
   // feste kleine Schritte: stabil auch bei wenig Bildern pro Sekunde
   const n = Math.max(1, Math.ceil(dt / PH.SCHRITT)), h = dt / n;
   for (let i = 0; i < n; i++) {
-    ks.forEach((k, j) => tfFahre(k, i ? { ...eingaben[j], item: false } : eingaben[j], h, W, s));
+    ks.forEach((k, j) => tfFahre(k, i ? { ...eingaben[j], item: false, sprung: false } : eingaben[j], h, W, s));
     tfRempeln(ks);
   }
   ks.forEach((k, j) => { tfModell(k, eingaben[j], dt); tfSpuren(k, eingaben[j], dt); });
@@ -4472,11 +4569,12 @@ function tfModell(k, e, dt) {
   const hr = tfBoden(W, s, k.x + fz * 0.9, k.z - fx * 0.9, k.y + 0.5).y, hl = tfBoden(W, s, k.x - fz * 0.9, k.z + fx * 0.9, k.y + 0.5).y;
   k.hangVor = klemm((hf - hb) / 2.4, -0.8, 0.8);
   const v = Math.hypot(k.vx, k.vz), vf = k.vx * fx + k.vz * fz;
-  const pitchZiel = k.luft ? -Math.atan2(k.vy, Math.max(v, 4)) * 0.6 : -Math.atan2(hf - hb, 2.4);
-  const rollZiel = k.luft ? 0 : Math.atan2(hr - hl, 1.8) + klemm(e.lenk * vf / PH.MAX, -1, 1) * 0.06;
+  const gr = k.grind ? (k.grind.seite || 1) * k.grindDir : 0;
+  const pitchZiel = k.grind ? 0 : k.luft ? -Math.atan2(k.vy, Math.max(v, 4)) * 0.6 : -Math.atan2(hf - hb, 2.4);
+  const rollZiel = k.grind ? gr * 0.32 : k.luft ? 0 : Math.atan2(hr - hl, 1.8) + klemm(e.lenk * vf / PH.MAX, -1, 1) * 0.06;
   const glatt = 1 - Math.exp(-dt * (k.luft ? 4 : 14));
   k.pitch += (pitchZiel - k.pitch) * glatt; k.roll += (rollZiel - k.roll) * glatt;
-  k.gier += ((k.drift ? -k.drift * 0.38 : 0) - k.gier) * (1 - Math.exp(-dt * 8));
+  k.gier += ((k.grind ? -gr * 0.6 : k.drift ? -k.drift * 0.38 : 0) - k.gier) * (1 - Math.exp(-dt * 8));
   const g = k.mod.g;
   g.position.set(k.x, k.y - 0.03, k.z);   // Reifen sitzen minimal eingefedert auf
   if (k.mod.schatten) {
@@ -4488,6 +4586,12 @@ function tfModell(k, e, dt) {
     k.mod.schatten.visible = g.visible;
   }
   g.rotation.set(k.pitch, k.kurs + k.gier, k.roll);
+  if (k.mod.kopf) {   // in die Kurve schauen und leicht hineinlehnen
+    const zielW = k.grind ? 0 : k.drift ? -k.drift * 0.55 : -e.lenk * 0.42 * klemm(Math.abs(vf) / 6, 0, 1);
+    const zielN = k.grind ? 0 : (k.drift ? k.drift * 0.16 : e.lenk * 0.14) * klemm(Math.abs(vf) / 10, 0, 1);
+    const f = 1 - Math.exp(-dt * 6);
+    k.mod.kopf.w.value += (zielW - k.mod.kopf.w.value) * f; k.mod.kopf.n.value += (zielN - k.mod.kopf.n.value) * f;
+  }
   // Räder: beim kräftigen Anfahren drehen sie durch, beim harten Bremsen blockieren sie fast
   let radSoll = vf;
   if (!k.luft) {
@@ -4500,8 +4604,9 @@ function tfModell(k, e, dt) {
   for (const r of k.mod.raeder) { r.w.rotation.x += k.radTempo * dt / (r.vorne ? 0.32 : 0.4); if (r.vorne) r.halter.rotation.y = -e.lenk * 0.35; }
   for (const r of k.mod.glbRaeder || []) { r.winkel += k.radTempo * dt / 0.38; r.o.quaternion.copy(r.basis).multiply(tfQ.setFromAxisAngle(r.achse, r.winkel)); }
   const stufe = DRIFT_STUFEN.find(([zeitBis]) => k.driftLad >= zeitBis);
-  k.mod.funken.visible = !!k.drift && !k.luft && k.driftLad > 0.3;
-  if (k.mod.funken.visible) { k.mod.funken.material.color.set(stufe ? stufe[2] : 0xffffaa); k.mod.funken.scale.setScalar((stufe ? 1 : 0.6) + Math.random() * 0.6); }
+  k.mod.funken.visible = (!!k.drift && !k.luft && k.driftLad > 0.3) || !!k.grind;
+  if (k.grind) { k.mod.funken.material.color.set(0xffe27a); k.mod.funken.scale.setScalar(0.8 + Math.random() * 0.7); }
+  else if (k.mod.funken.visible) { k.mod.funken.material.color.set(stufe ? stufe[2] : 0xffffaa); k.mod.funken.scale.setScalar((stufe ? 1 : 0.6) + Math.random() * 0.6); }
   k.mod.flamme.visible = k.boost > 0;
   if (k.boost > 0) k.mod.flamme.scale.set(1, 0.7 + Math.random() * 0.6, 1);
   // Verwandlung: kurz bevor es unter Wasser geht, fährt der Antrieb aus und die Räder klappen ein
@@ -4972,10 +5077,10 @@ function sbBaue(o, strecke) {
   return g;
 }
 function sbSetzeLage(g, o, s = SB.strecke) {
-  const boden = o.typ === 'pfad' ? 0 : o.typ === 'see' ? 0 : sbHoehe(s, o.x || 0, o.z || 0);
+  const boden = o.typ === 'pfad' || o.typ === 'grind' ? 0 : o.typ === 'see' ? 0 : sbHoehe(s, o.x || 0, o.z || 0);
   g.position.set(o.x || 0, o.typ === 'see' ? (o.wasser ?? 0) : (o.y || 0) + boden, o.z || 0);
   if (o.typ === 'wand') g.rotation.y = Math.atan2((o.x2 ?? o.x) - o.x, (o.z2 ?? o.z + 4) - o.z);
-  else if (o.typ === 'pfad') g.rotation.y = 0;
+  else if (o.typ === 'pfad' || o.typ === 'grind') g.rotation.y = 0;
   else g.rotation.y = deg(o.dreh || 0);
 }
 
@@ -5169,6 +5274,31 @@ function sbStd2() {
       g.clearRect(0, 0, w, h); g.strokeStyle = '#ffffff'; g.lineWidth = 3;
       for (let i = -w; i < w * 2; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke(); g.beginPath(); g.moveTo(i, h); g.lineTo(i + h, 0); g.stroke(); }
     })),
+    warn: wdh(leinwand(128, 128, (g, w, h) => {
+      g.fillStyle = '#ffc61a'; g.fillRect(0, 0, w, h); g.fillStyle = '#1b1b1f';
+      for (let i = -2; i < 4; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64 + 32, 0); g.lineTo(i * 64 + 32 + h, h); g.lineTo(i * 64 + h, h); g.fill(); }
+    })),
+    pfeile: wdh(leinwand(128, 128, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ff9a1a'); gr.addColorStop(1, '#ffd23f'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#fff7c2'; g.beginPath(); g.moveTo(16, 96); g.lineTo(64, 40); g.lineTo(112, 96); g.lineTo(112, 74); g.lineTo(64, 18); g.lineTo(16, 74); g.fill();
+    })),
+    lava: wdh(leinwand(256, 256, (g, w, h) => {
+      g.fillStyle = '#4a0a02'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 70; i++) {
+        const x = R() * w, y = R() * h, r = 14 + R() * 34;
+        for (const [dx, dy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) {
+          const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+          gr.addColorStop(0, R() < 0.35 ? '#fff3a0' : '#ffb320'); gr.addColorStop(0.45, 'rgba(255,90,10,0.85)'); gr.addColorStop(1, 'rgba(120,10,0,0)');
+          g.fillStyle = gr; g.beginPath(); g.arc(x + dx, y + dy, r, 0, 7); g.fill();
+        }
+      }
+      g.strokeStyle = 'rgba(40,6,2,0.75)'; g.lineWidth = 3;
+      for (let i = 0; i < 26; i++) { let x = R() * w, y = R() * h; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (R() - 0.5) * 50; y += (R() - 0.5) * 50; g.lineTo(x, y); } g.stroke(); }
+    })),
+    basalt: wdh(leinwand(128, 128, (g, w, h) => {
+      g.fillStyle = '#2c2624'; g.fillRect(0, 0, w, h);
+      punkte(g, w, h, 1600, () => `rgba(${R() < 0.5 ? '0,0,0' : '255,140,90'},${R() * 0.18})`, 3);
+    })),
     birke: leinwand(64, 256, (g, w, h) => {
       g.fillStyle = '#efece4'; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(30,30,30,${0.5 + R() * 0.4})`; g.fillRect(R() * w, R() * h, 8 + R() * 22, 2 + R() * 4); }
@@ -5253,6 +5383,9 @@ function sbTeile(o) {
         : [{ k: 'traeger', l: 'Träger', f: a === 'stahl' ? '#5b6068' : '#cdc8bf' }, { k: 'pfeiler', l: 'Pfeiler', f: '#bdb7ad' }, { k: 'gelaender', l: 'Geländer', f: '#9aa3ad' }]),
       ...(a === 'stahl' ? [{ k: 'bogen', l: 'Stahl-Fachwerk', f: '#c0392b' }] : []), { k: 'rampe', l: 'Auffahrten', f: a === 'stein' ? '#ffffff' : '#bdb7ad' }];
     case 'laterne': return [{ k: 'haupt', l: 'Mast', f: '#2d3b33' }, { k: 'leuchte', l: 'Leuchte', f: '#fff4cf' }];
+    case 'rampe': case 'schanze': return [{ k: 'haupt', l: 'Fahrbahn', f: '#ffffff' }, { k: 'rand', l: 'Seiten & Kante', f: '#ffffff' }, ...(sbRampeTurbo(o) ? [{ k: 'turbo', l: 'Turbo-Streifen', f: '#ffffff' }] : [])];
+    case 'lava': return [{ k: 'haupt', l: 'Lava', f: '#ffffff' }, { k: 'rand', l: 'Felsrand', f: '#ffffff' }];
+    case 'grind': return [{ k: 'haupt', l: 'Stange', f: '#d8dde3' }, { k: 'pfosten', l: 'Pfosten', f: '#3a3f46' }];
     case 'baum': { const f = SB_BAUMFARBE[a || 'laub'] || SB_BAUMFARBE.laub; return [{ k: 'haupt', l: 'Stamm', f: f[1] }, { k: 'krone', l: a === 'palme' ? 'Palmwedel' : a === 'tanne' ? 'Nadeln' : 'Blätter', f: f[0] }]; }
     case 'plakat': return [{ k: 'haupt', l: 'Gestell', f: '#2b2f36' }, { k: 'bild', l: 'Plakat (Bild)', f: '#ffffff' }];
     case 'leinwand': return [{ k: 'haupt', l: 'Gerüst', f: '#9aa1aa' }, { k: 'rahmen', l: 'Rahmen', f: '#15171b' }, { k: 'bild', l: 'Bild / Video', f: '#ffffff' }];
@@ -5699,11 +5832,198 @@ SB_BAU.bruecke = (g, o) => {
   g.userData.karte = { P: [[0, -L / 2 - R], [0, L / 2 + R]], b: B };
 };
 
+
+// ---------- Rampen, Sprungschanzen, Lava ----------
+// Fahrbahn-Fläche in Fahrtrichtung (+z), gekippt um Winkel a (positiv = steigt nach +z)
+function sbRampenFlaeche(w, len, cx, cy, cz, a) { return sbTeil(new THREE.PlaneGeometry(w, len), cx, cy, cz, -Math.PI / 2 - a, 0, Math.PI); }
+// Keil von z0 nach z0+L; steigt = true: hinten hoch (Absprung), sonst vorne hoch (Landung)
+function sbKeil(B, L, H, z0, steigt) {
+  const pts = steigt ? [[0, 0], [L, H], [L, 0]] : [[0, 0], [0, H], [L, 0]];
+  const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b))), { depth: B, bevelEnabled: false });
+  return sbTeil(geo, B / 2, 0, z0, 0, -Math.PI / 2, 0);
+}
+const sbRampeTurbo = o => o.turbo ?? (o.art === 'turbo' || o.typ === 'schanze');
+function sbSchanzeMasse(o) {
+  const sk = o.skala || 1;
+  return { sk, B: (o.breite || SB_BREITE) * sk, L: (o.laenge || (o.typ === 'schanze' ? 14 : 12)) * sk, H: (o.hoehe || (o.typ === 'schanze' ? 4 : 2.5)) * sk, gap: (o.luecke ?? 14) * sk, Ll: (o.landung || 20) * sk };
+}
+// Weite eines Sprungs bei Höchsttempo (ohne und mit Turbo)
+function sbSprungweite(o) {
+  const { L, H } = sbSchanzeMasse(o);
+  return [1, 1.35].map(f => { const v = PH.MAX * f, vy = Math.min(18, v * H / L); return Math.round(v * 2 * vy / PH.G); });
+}
+SB_BAU.rampe = SB_BAU.schanze = (g, o) => {
+  const S = sbStandard(), S2 = sbStd2(), { B, L, H, gap, Ll } = sbSchanzeMasse(o), schanze = o.typ === 'schanze', turbo = sbRampeTurbo(o);
+  const a = Math.atan2(H, L), ls = Math.hypot(L, H);
+  const z0 = schanze ? -gap / 2 - L : -L / 2;               // Anfang des Absprungs
+  const bahn = [sbRampenFlaeche(B, ls, 0, H / 2 + 0.03, z0 + L / 2, a)];
+  const keile = [sbKeil(B, L, H, z0, true)];
+  const kanten = [sbTeil(new THREE.BoxGeometry(B + 0.1, 0.25, 0.5), 0, H - 0.1, z0 + L - 0.25)];
+  let al = 0, lsl = 0;
+  if (schanze) {
+    al = Math.atan2(H, Ll); lsl = Math.hypot(Ll, H);
+    bahn.push(sbRampenFlaeche(B, lsl, 0, H / 2 + 0.03, gap / 2 + Ll / 2, -al));
+    keile.push(sbKeil(B, Ll, H, gap / 2, false));
+    kanten.push(sbTeil(new THREE.BoxGeometry(B + 0.1, 0.25, 0.5), 0, H - 0.1, gap / 2 + 0.25));
+  }
+  g.add(sbVerschmolzen(bahn, sbTM(o, 'haupt', { map: S.asphalt, rx: 1, ry: ls / 12, rau: 0.9 })));
+  g.add(sbVerschmolzen(keile, sbTM(o, 'rand', { map: S2.warn, rx: 0.5, ry: 0.5, rau: 0.7 })));
+  g.add(sbVerschmolzen(kanten, sbTM(o, 'rand', { map: S2.warn, rx: B / 2, ry: 1, rau: 0.7 })));
+  if (turbo) {
+    const tb = B * 0.7, tl = Math.min(ls * 0.7, 9);
+    g.add(sbVerschmolzen([sbRampenFlaeche(tb, tl, 0, H * 0.5 + 0.06, z0 + L * 0.5, a)], sbTM(o, 'turbo', { map: S2.pfeile, rx: 1, ry: Math.max(1, Math.round(tl / 3)), rau: 0.5, leucht: '#ff8800', li: 0.4 }), false));
+    g.userData.boost = [0, z0 + L * 0.5, B / 2, Math.cos(a) * tl / 2 + 1];
+  }
+  g.userData.flaeche = (lx, lz) => {
+    if (Math.abs(lx) > B / 2) return null;
+    if (lz >= z0 && lz <= z0 + L) return H * (lz - z0) / L + 0.03;
+    if (schanze && lz >= gap / 2 && lz <= gap / 2 + Ll) return H * (1 - (lz - gap / 2) / Ll) + 0.03;
+    return null;
+  };
+  // Die steile Rückseite blockt, wer von der falschen Seite kommt oder zu kurz springt
+  g.userData.waende = [[-B / 2, z0 + L, B / 2, z0 + L, 0, H - 0.35]];
+  if (schanze) { g.userData.waende.push([-B / 2, gap / 2, B / 2, gap / 2, 0, H - 0.35]); g.userData.abgrund = { b: B / 2, z0: -gap / 2, z1: gap / 2, h: H * 0.45, zurueck: [0, z0 - 14] }; }
+  g.userData.karte = { P: [[0, z0], [0, schanze ? gap / 2 + Ll : z0 + L]], b: B };
+};
+const SB_LAVA = new Set();
+function sbLavaForm(b, l, r) {
+  const s = new THREE.Shape(), x = b / 2, z = l / 2;
+  s.moveTo(-x + r, -z); s.lineTo(x - r, -z); s.quadraticCurveTo(x, -z, x, -z + r); s.lineTo(x, z - r); s.quadraticCurveTo(x, z, x - r, z);
+  s.lineTo(-x + r, z); s.quadraticCurveTo(-x, z, -x, z - r); s.lineTo(-x, -z + r); s.quadraticCurveTo(-x, -z, -x + r, -z);
+  return s;
+}
+SB_BAU.lava = (g, o) => {
+  const sk = o.skala || 1, b = (o.breite || 12) * sk, l = (o.laenge || 18) * sk, r = Math.min(b, l) * 0.3, rand = 1.4 * sk;
+  const flaeche = new THREE.ShapeGeometry(sbLavaForm(b, l, r), 12);
+  const m = sbTM(o, 'haupt', { basic: true, map: sbStd2().lava, rx: 1 / 6, ry: 1 / 6 });
+  if (m.map && !(o.textur)) SB_LAVA.add(m.map);
+  const lava = new THREE.Mesh(flaeche, m); lava.rotation.x = -Math.PI / 2; lava.position.y = 0.1; lava.renderOrder = 1; g.add(lava);
+  const ring = sbLavaForm(b + rand * 2, l + rand * 2, r + rand); ring.holes.push(sbLavaForm(b, l, r));
+  const rg = new THREE.ExtrudeGeometry(ring, { depth: 0.28 * sk, bevelEnabled: true, bevelThickness: 0.1 * sk, bevelSize: 0.25 * sk, bevelSegments: 1, curveSegments: 12 });
+  const rm = new THREE.Mesh(rg, sbTM(o, 'rand', { map: sbStd2().basalt, rx: 0.3, ry: 0.3, rau: 0.95, flach: true }));
+  rm.rotation.x = -Math.PI / 2; rm.position.y = -0.05; rm.castShadow = rm.receiveShadow = true; g.add(rm);
+  const glut = sbGlow(); glut.scale.set(Math.max(b, l) * 0.9, Math.min(b, l) * 0.5, 1); glut.position.y = 1.2; glut.material = glut.material.clone(); glut.material.color.set('#ff6a1a'); glut.material.opacity = 0.35; g.add(glut);
+  g.userData.lava = [b / 2, l / 2, r];
+};
+function sbLavaSchritt(dt) { for (const t of SB_LAVA) { t.offset.x += dt * 0.012; t.offset.y += dt * 0.025; } }
+// Liegt ein Punkt in einem Lava-Becken? (abgerundete Ecken berücksichtigt)
+function tfInLava(W, x, z, y) {
+  for (const l of W.lava) {
+    if (y != null && y > l.gy + 0.9) continue;
+    const [lx, lz] = tfLokal(l.o, x, z, l.gx, l.gz), ax = Math.abs(lx), az = Math.abs(lz);
+    if (ax > l.hb || az > l.hl) continue;
+    const cx = Math.max(0, ax - (l.hb - l.r)), cz = Math.max(0, az - (l.hl - l.r));
+    if (cx * cx + cz * cz <= l.r * l.r) return l;
+  }
+  return null;
+}
+
+
+// ---------- Grind-Stangen: nur neben der Straße (links oder rechts), folgen ihrem Verlauf ----------
+// Liefert die Stange als Weltpunkte entlang der nächsten Straße, mittig um (x, z), Länge L
+function sbGrindBerechnen(x, z, L, seiteFest) {
+  let best = null;
+  for (const st of sbStrassenMitten()) {
+    const P = st.P;
+    for (let i = 0; i < P.length - 1; i++) {
+      const [ax, az] = P[i], dx = P[i + 1][0] - ax, dz = P[i + 1][1] - az, l2 = dx * dx + dz * dz;
+      if (l2 < 1e-6) continue;
+      const t = klemm(((x - ax) * dx + (z - az) * dz) / l2, 0, 1), d = Math.hypot(x - ax - dx * t, z - az - dz * t);
+      if (!best || d < best.d) best = { d, st, i, t, cx: ax + dx * t, cz: az + dz * t, dx, dz };
+    }
+  }
+  if (!best || best.d > best.st.b / 2 + 25) return null;
+  const { st, i, t } = best, P = st.P, cum = [0];
+  for (let k = 1; k < P.length; k++) cum.push(cum[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]));
+  const ges = cum[cum.length - 1], hier = cum[i] + (cum[i + 1] - cum[i]) * t;
+  const seite = seiteFest || ((best.dx * (z - best.cz) - best.dz * (x - best.cx)) > 0 ? 1 : -1);
+  const off = st.b / 2 + 2.6;
+  let s0 = hier - L / 2, s1 = hier + L / 2;
+  if (s0 < 0) { s1 = Math.min(ges, s1 - s0); s0 = 0; }
+  if (s1 > ges) { s0 = Math.max(0, s0 - (s1 - ges)); s1 = ges; }
+  const an = sAkt => { let k = 0; while (k < P.length - 2 && cum[k + 1] < sAkt) k++; const f = (sAkt - cum[k]) / Math.max(1e-6, cum[k + 1] - cum[k]); return [P[k][0] + (P[k + 1][0] - P[k][0]) * f, P[k][1] + (P[k + 1][1] - P[k][1]) * f]; };
+  const n = Math.max(2, Math.ceil((s1 - s0) / 2)), punkte = [];
+  for (let k = 0; k <= n; k++) {
+    const sa = s0 + (s1 - s0) * k / n, [px, pz] = an(sa), [qx, qz] = an(Math.min(ges, sa + 0.5)), [rx, rz] = an(Math.max(0, sa - 0.5));
+    let tx = qx - rx, tz = qz - rz; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+    punkte.push([px - tz * off * seite, pz + tx * off * seite]);
+  }
+  return { punkte, seite };
+}
+function sbGrindNeu(o, x, z, seite) {
+  const r = sbGrindBerechnen(x, z, o.laenge || 30, seite);
+  if (!r) return false;
+  const rund = v => Math.round(v * 100) / 100;
+  o.x = rund(r.punkte[0][0]); o.z = rund(r.punkte[0][1]); o.seite = r.seite; o.dreh = 0;
+  o.punkte = r.punkte.map(([px, pz]) => [rund(px - o.x), rund(pz - o.z)]);
+  return true;
+}
+function sbGrindMitte(o) { const P = o.punkte || [[0, 0]], m = P[Math.floor(P.length / 2)]; return [(o.x || 0) + m[0], (o.z || 0) + m[1]]; }
+SB_BAU.grind = (g, o, strecke) => {
+  const H = o.hoehe || 0.7, P = (o.punkte && o.punkte.length > 1) ? o.punkte : [[0, 0], [0, o.laenge || 30]];
+  const pts = P.map(([lx, lz]) => [lx, sbHoehe(strecke, lx + (o.x || 0), lz + (o.z || 0)) + H, lz]);
+  const kurve = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)), false, 'centripetal');
+  const T = [sbTeil(new THREE.TubeGeometry(kurve, Math.max(8, pts.length * 4), 0.11, 8, false))];
+  for (const e of [pts[0], pts[pts.length - 1]]) T.push(sbTeil(new THREE.SphereGeometry(0.15, 10, 8), e[0], e[1], e[2]));
+  g.add(sbVerschmolzen(T, sbTM(o, 'haupt', { rau: 0.2, metall: 0.9 })));
+  const Pf = [];
+  pts.forEach(([x, y, z], i) => { if (i % 2 && i !== pts.length - 1) return; Pf.push(sbTeil(new THREE.CylinderGeometry(0.06, 0.08, H, 8), x, y - H / 2, z), sbTeil(new THREE.BoxGeometry(0.4, 0.06, 0.4), x, y - H + 0.03, z)); });
+  g.add(sbVerschmolzen(Pf, sbTM(o, 'pfosten', { rau: 0.5, metall: 0.5 })));
+  g.userData.grind = { P: pts, seite: o.seite || 1 };
+  g.userData.waende = pts.slice(1).map((q, i) => { const p = pts[i]; return [p[0], p[2], q[0], q[2], Math.min(p[1], q[1]) - H, Math.min(p[1], q[1]) - H + 0.35]; });
+};
+// Punkt auf der Stange bei Bogenlänge sAkt
+function tfGrindPunkt(r, sAkt) {
+  const P = r.P, c = r.cum;
+  let i = 0; while (i < P.length - 2 && c[i + 1] < sAkt) i++;
+  const l = Math.max(1e-6, c[i + 1] - c[i]), f = klemm((sAkt - c[i]) / l, 0, 1);
+  const tx = (P[i + 1][0] - P[i][0]) / l, tz = (P[i + 1][2] - P[i][2]) / l;
+  return { x: P[i][0] + (P[i + 1][0] - P[i][0]) * f, y: P[i][1] + (P[i + 1][1] - P[i][1]) * f, z: P[i][2] + (P[i + 1][2] - P[i][2]) * f, tx, tz };
+}
+// Aus der Luft auf eine Stange fallen: einrasten und losgrinden (10 km/h schneller)
+function tfGrindFangen(W, k) {
+  for (const r of W.grinds) {
+    const P = r.P;
+    for (let i = 0; i < P.length - 1; i++) {
+      const ax = P[i][0], az = P[i][2], dx = P[i + 1][0] - ax, dz = P[i + 1][2] - az, l2 = dx * dx + dz * dz;
+      if (l2 < 1e-6) continue;
+      const t = klemm(((k.x - ax) * dx + (k.z - az) * dz) / l2, 0, 1), d = Math.hypot(k.x - ax - dx * t, k.z - az - dz * t);
+      if (d > 1.4) continue;
+      const y = P[i][1] + (P[i + 1][1] - P[i][1]) * t;
+      if (k.y < y - 0.5 || k.y > y + 0.9) continue;
+      const l = Math.sqrt(l2), tx = dx / l, tz = dz / l, entlang = k.vx * tx + k.vz * tz;
+      k.grind = r; k.grindS = r.cum[i] + l * t; k.grindDir = entlang < 0 ? -1 : 1;
+      k.grindV = Math.min(PH.MAX * 1.4, Math.max(Math.abs(entlang), Math.hypot(k.vx, k.vz) * 0.85, 12) + 10 / 5.76);   // +10 km/h (Anzeige)
+      k.drift = 0; k.driftLad = 0; k.hop = false; k.vy = 0; k.luft = false; k.art = 'asphalt';
+      if (k.spieler) sound('kiste');
+      return true;
+    }
+  }
+  return false;
+}
+function tfGrinden(k, e, dt) {
+  const r = k.grind;
+  k.grindS += k.grindDir * k.grindV * dt;
+  const ende = k.grindS <= 0 || k.grindS >= r.L;
+  const t = tfGrindPunkt(r, klemm(k.grindS, 0, r.L)), tx = t.tx * k.grindDir, tz = t.tz * k.grindDir;
+  if (ende || e.sprung) {   // runter: hochspringen, bei Sprung seitlich zur Straße hin
+    k.grind = null; k.luft = true; k.hop = true;
+    k.x = t.x; k.z = t.z; k.y = t.y + 0.05;
+    k.vx = tx * k.grindV; k.vz = tz * k.grindV; k.vy = e.sprung ? 7 : 2.5;
+    if (e.sprung) { const nx = -t.tz * r.seite, nz = t.tx * r.seite; k.vx -= nx * 5; k.vz -= nz * 5; }
+    if (k.spieler && e.sprung) sound('hop');
+    return;
+  }
+  k.x = t.x; k.z = t.z; k.y = t.y; k.vy = 0;
+  k.kurs = Math.atan2(tx, tz);
+  k.vx = tx * k.grindV; k.vz = tz * k.grindV;
+}
+
 // ---------- Katalog (unten): Kategorien mit Vorschaubildern ----------
 const SB_KATEGORIEN = [['strecke', '🛣️ Strecke'], ['bauwerke', '🌉 Brücken & Tunnel'], ['begrenzung', '🚧 Begrenzung'], ['gebaeude', '🏠 Häuser'], ['natur', '🌳 Natur'], ['deko', '💡 Deko & Licht'], ['eigene', '📦 Eigene Modelle']];
 const SB_KATALOG = [
   ['strecke', 'pfad', '', 'Straße ziehen'], ['strecke', 'gerade', '', 'Gerade'], ['strecke', 'kurve', '', 'Kurve'], ['strecke', 'start', '', 'Start / Ziel'], ['strecke', 'turbo', '', 'Turbo-Feld'],
-  ['strecke', 'itemreihe', '', 'Item-Kisten (Reihe)'], ['strecke', 'itemkiste', '', 'Item-Kiste'], ['strecke', 'boden', '', 'Bodenplatte'],
+  ['strecke', 'itemreihe', '', 'Item-Kisten (Reihe)'], ['strecke', 'itemkiste', '', 'Item-Kiste'], ['strecke', 'rampe', '', 'Sprungrampe'], ['strecke', 'rampe', 'turbo', 'Turbo-Rampe'], ['strecke', 'schanze', '', 'Sprungschanze (über Fluss)'], ['strecke', 'lava', '', 'Lava-Becken'], ['strecke', 'grind', '', 'Grind-Stange'], ['strecke', 'boden', '', 'Bodenplatte'],
   ['bauwerke', 'bruecke', 'beton', 'Betonbrücke'], ['bauwerke', 'bruecke', 'stein', 'Steinbrücke'], ['bauwerke', 'bruecke', 'stahl', 'Stahlbrücke'], ['bauwerke', 'tunnel', '', 'Tunnel'], ['bauwerke', 'block', '', 'Block'],
   ['begrenzung', 'wand', 'leitplanke', 'Leitplanke'], ['begrenzung', 'wand', 'bande', 'Betonbande'], ['begrenzung', 'wand', 'reifen', 'Reifenwand'], ['begrenzung', 'wand', 'zaun', 'Holzzaun'], ['begrenzung', 'wand', 'gitter', 'Gitterzaun'], ['begrenzung', 'wand', 'hecke', 'Hecke'], ['begrenzung', 'kegel', '', 'Pylone'], ['begrenzung', 'reifen', '', 'Reifenstapel'],
   ['gebaeude', 'wand', 'putz', 'Hauswand (Putz)'], ['gebaeude', 'wand', 'ziegel', 'Ziegelwand'], ['gebaeude', 'wand', 'stein', 'Steinmauer'], ['gebaeude', 'wand', 'holz', 'Holzwand'], ['gebaeude', 'wand', '', 'Wand (einfach)'],
@@ -5733,11 +6053,15 @@ function sbMasse(o) {
     case 'tunnel': return [['laenge', 'Länge (m)', 30, 2], ['breite', 'Innenbreite (m)', SB_BREITE + 6, 1], ['hoehe', 'Höhe (m)', 10, 0.5]];
     case 'bruecke': return [['laenge', 'Länge der Brücke (m)', 40, 2], ['breite', 'Breite (m)', SB_BREITE + 4, 1], ['hoehe', 'Höhe der Fahrbahn (m)', 6, 0.5], ['rampe', 'Länge je Auffahrt (m)', (o.hoehe || 6) * 3.5, 1]];
     case 'plakat': return [['breite', 'Breite (m)', a === 'gross' ? 10 : 6, 0.5], ['hoehe', 'Höhe (m)', a === 'gross' ? 5 : 3, 0.5]];
+    case 'rampe': return [['laenge', 'Länge (m)', 12, 1], ['hoehe', 'Höhe der Kante (m)', 2.5, 0.25], ['breite', 'Breite (m)', SB_BREITE, 1]];
+    case 'schanze': return [['laenge', 'Absprung-Länge (m)', 14, 1], ['hoehe', 'Höhe (m)', 4, 0.25], ['luecke', 'Lücke / Sprungweite (m)', 14, 1], ['landung', 'Landerampe (m)', 20, 1], ['breite', 'Breite (m)', SB_BREITE, 1]];
+    case 'lava': return [['breite', 'Breite (m)', 12, 1], ['laenge', 'Länge (m)', 18, 1]];
+    case 'grind': return [['laenge', 'Länge (m)', 30, 2], ['hoehe', 'Höhe der Stange (m)', 0.7, 0.05]];
     case 'leinwand': return [['breite', 'Breite (m)', 12, 0.5], ['unten', 'Abstand zum Boden (m)', 3, 0.5]];
   }
   return [];
 }
-const SB_SKALIERBAR = new Set(['block', 'kegel', 'reifen', 'boden', 'modell', 'laterne', 'baum', 'plakat', 'leinwand', 'bruecke', 'tunnel', 'dach']);
+const SB_SKALIERBAR = new Set(['rampe', 'schanze', 'lava', 'block', 'kegel', 'reifen', 'boden', 'modell', 'laterne', 'baum', 'plakat', 'leinwand', 'bruecke', 'tunnel', 'dach']);
 
 // ---------- Editor-Zustand ----------
 const SB = { scene: null, cam: null, ziel: new THREE.Vector3(0, 0, 0), theta: 0.8, phi: 1.0, dist: 90, strecke: null, obj: new Map(), auswahl: null, werkzeug: '', wandStart: null, ziehen: null, raster: 1, kamera: null, markierung: null, vorschauWand: null };
@@ -5904,6 +6228,7 @@ function sbAndocken(o, immer) {
   let nx = best.px, nz = best.pz;
   if (o.typ === 'start') o.breite = best.b;
   else if (o.typ === 'tunnel' || o.typ === 'bruecke') o.breite = Math.round((best.b + (o.typ === 'tunnel' ? 6 : 4)) / (o.skala || 1) * 10) / 10;
+  else if (o.typ === 'rampe' || o.typ === 'schanze') o.breite = Math.round(best.b / (o.skala || 1) * 10) / 10;
   else {   // Turbo-Feld: seitliche Lage behalten, aber auf der Fahrbahn
     const ox = o.x - best.px, oz = o.z - best.pz, d = Math.hypot(ox, oz), maxD = Math.max(0, best.b / 2 - 3);
     const f = d > maxD ? maxD / d : 1; nx += ox * f; nz += oz * f;
@@ -5953,7 +6278,7 @@ function sbPlatziere(typ, extra = {}, p = null) {
   SB.strecke.objekte.push(o);
   sbHinzu(o);
   sbAuswahl(o);
-  if ((typ === 'tunnel' || typ === 'bruecke') && sbAndocken(o)) sage(typ === 'tunnel' ? 'Tunnel über die Straße gesetzt.' : 'Brücke auf die Straße gesetzt – die Auffahrten liegen auf der Straße.', 3);
+  if (['tunnel', 'bruecke', 'rampe', 'schanze'].includes(typ) && sbAndocken(o)) sage(typ === 'tunnel' ? 'Tunnel über die Straße gesetzt.' : typ === 'bruecke' ? 'Brücke auf die Straße gesetzt – die Auffahrten liegen auf der Straße.' : 'Rampe in die Straße gesteckt – sie zeigt in Fahrtrichtung.', 3);
   else sbSpeichern();
 }
 function sbAusgangWelt(o) {
@@ -5986,7 +6311,7 @@ function sbSeeAusheben(o) {
 function sbGelaendeNeu(alles) {
   const m = SB.scene.getObjectByName('gelaende');
   if (m) sbGelaendeAktualisieren(m, SB.strecke);
-  if (alles !== false) for (const o of SB.strecke.objekte) { if (o.typ === 'pfad' || o.typ === 'turbo') sbNeuBauen(o); else { const g = SB.obj.get(o.id); if (g) sbSetzeLage(g, o); } }
+  if (alles !== false) for (const o of SB.strecke.objekte) { if (o.typ === 'pfad' || o.typ === 'turbo' || o.typ === 'grind') sbNeuBauen(o); else { const g = SB.obj.get(o.id); if (g) sbSetzeLage(g, o); } }
   sbMarkieren();
 }
 // Pinsel: Gelände anheben, absenken, glätten oder einebnen
@@ -6054,8 +6379,8 @@ function sbSkalieren(f) {
 }
 function sbDrehen(grad) {
   const o = SB.auswahl;
-  if (!o || o.typ === 'wand') return;
-  if ((o.typ === 'start' || o.typ === 'turbo') && Math.abs(grad) === 180) o.gedreht = !o.gedreht;
+  if (!o || o.typ === 'wand' || o.typ === 'grind') return;
+  if (['start', 'turbo', 'rampe', 'schanze'].includes(o.typ) && Math.abs(grad) === 180) o.gedreht = !o.gedreht;
   if (o.typ === 'turbo') { o.dreh = ((o.dreh || 0) + grad) % 360; sbNeuBauen(o); sbPanel('objekt'); sbSpeichern(); return; }
   o.dreh = ((o.dreh || 0) + grad) % 360;
   sbSetzeLage(SB.obj.get(o.id), o); sbMarkieren(); sbPanel('objekt'); sbSpeichern();
@@ -6084,6 +6409,7 @@ function sbWerkzeug(w) {
     : w === 'huegel' ? 'Gelände formen: mit gedrückter linker Maustaste malen. Art, Größe und Stärke des Pinsels rechts einstellen. Esc oder Rechtsklick beendet.'
     : w === 'start' ? 'Start / Ziel: auf die Straße klicken – das Tor dockt dort quer zur Fahrbahn an, in Zeichenrichtung der Straße. Esc oder Rechtsklick bricht ab.'
     : w === 'setzen' ? (SB.setzen && (SB.setzen.typ === 'fenster' || SB.setzen.typ === 'tuer') ? 'Fahr mit der Maus an eine Hauswand – das Teil rastet grün in der Wand ein. Klick setzt es, weitere Klicks setzen weitere. Bild ↑ / Bild ↓: Höhe (mit Shift in großen Schritten) · Esc oder Rechtsklick beendet.'
+      : SB.setzen && SB.setzen.typ === 'grind' ? 'Grind-Stange: links oder rechts neben die Straße klicken – sie legt sich an den Straßenrand und folgt den Kurven. Esc oder Rechtsklick beendet.'
       : SB.setzen && SB.setzen.typ === 'dach' ? 'Fahr mit der Maus über ein Haus aus Wänden – das Dach passt sich von selbst an (grün). Klick setzt es. Esc oder Rechtsklick beendet.'
       : 'Klick dorthin, wo das Teil hin soll – weitere Klicks setzen weitere. Q / E drehen (R: 90°) · Esc oder Rechtsklick beendet.')
     : w === 'turbo' ? 'Turbo-Feld: auf die Straße klicken – es legt sich auf die Fahrbahn und zeigt in Fahrtrichtung. Weitere Klicks setzen weitere Felder. Esc oder Rechtsklick beendet.'
@@ -6092,7 +6418,7 @@ function sbWerkzeug(w) {
 
 // ---------- Maus & Tastatur im Editor ----------
 // ---------- Katalog-Leiste, Vorschaubilder, Einrasten (Aufbau-Stil) ----------
-Object.assign(SB_NAMEN, { laterne: 'Laterne', baum: 'Baum', plakat: 'Plakat', leinwand: 'Videoleinwand', fenster: 'Fenster', tuer: 'Tür', dach: 'Dach', tunnel: 'Tunnel', bruecke: 'Brücke' });
+Object.assign(SB_NAMEN, { grind: 'Grind-Stange', rampe: 'Sprungrampe', schanze: 'Sprungschanze', lava: 'Lava-Becken', laterne: 'Laterne', baum: 'Baum', plakat: 'Plakat', leinwand: 'Videoleinwand', fenster: 'Fenster', tuer: 'Tür', dach: 'Dach', tunnel: 'Tunnel', bruecke: 'Brücke' });
 const SB_KATVOR = { 'fenster:kreuz': { y: 1 }, 'fenster:sprossen': { y: 1 }, 'fenster:laeden': { y: 1 }, 'fenster:schau': { y: 0.35 } };
 const sbKatBilder = new Map();
 let sbKatR = null;
@@ -6104,6 +6430,7 @@ function sbKatBeispiel(e) {
   if (e.typ === 'gerade') o.laenge = 30;
   if (e.typ === 'kurve') Object.assign(o, { winkel: 90, radius: 36 });
   if (e.typ === 'see') o.radius = 20;
+  if (e.typ === 'grind') o.punkte = [[0, 0], [2, 4], [3, 8], [3, 12]];
   return o;
 }
 function sbKatBild(e) {
@@ -6215,6 +6542,10 @@ function sbSetzenLage(p) {
   if (typ === 'fenster' || typ === 'tuer') {
     const w = sbNaechsteWand(p.x, p.z, 2.5, sbTeilBreite(SB.setzen.typ, e) / 2 + 0.1);
     if (w) Object.assign(l, { x: w.px, z: w.pz, dreh: w.dreh, frei: false });
+  } else if (typ === 'grind') {
+    const t = { typ: 'grind', laenge: e.laenge || 30 };
+    if (sbGrindNeu(t, p.x, p.z)) Object.assign(l, { x: t.x, z: t.z, dreh: 0, frei: false, extra: { punkte: t.punkte, seite: t.seite } });
+    else l.kein = true;
   } else if (typ === 'dach') {
     const t = { typ: 'dach', ...e };
     if (sbDachAnpassen(t, p.x, p.z)) Object.assign(l, { x: t.x, z: t.z, dreh: t.dreh, frei: false, extra: { breite: t.breite, tiefe: t.tiefe, y: t.y } });
@@ -6249,7 +6580,8 @@ function sbGeistFolgen(p) {
   SB.geist.visible = !!p;
   if (!p) return;
   const l = sbSetzenLage(p);
-  if (SB.setzen.typ === 'dach' && JSON.stringify(l.extra || {}) !== SB.geistKey) sbGeistBauen(l.extra);
+  if ((SB.setzen.typ === 'dach' || SB.setzen.typ === 'grind') && JSON.stringify(l.extra || {}) !== SB.geistKey) sbGeistBauen(l.extra);
+  if (SB.setzen.typ === 'grind') { SB.geist.position.set(l.x, 0, l.z); SB.geist.rotation.y = 0; SB.geist.visible = !l.kein; return; }
   SB.geist.visible = true;
   SB.geist.position.set(l.x, l.y, l.z); SB.geist.rotation.y = deg(l.dreh);
   if (SB.geistFuss) SB.geistFuss.material.color.set(l.frei && ['fenster', 'tuer', 'dach'].includes(SB.setzen.typ) ? 0xffb020 : 0x3ee07a);
@@ -6301,6 +6633,7 @@ canvas.addEventListener('pointerdown', e => {
   if (SB.werkzeug === 'turbo') { if (p) sbTurboSetzen(p); return; }
   if (SB.werkzeug === 'setzen') {
     const q = sbGelaendePunkt(e), z = SB.setzen;
+    if (q && z && z.typ === 'grind' && sbSetzenLage(q).kein) { sage('Grind-Stangen gehen nur neben einer Straße – klick links oder rechts neben die Fahrbahn.', 3); return; }
     if (q && z) { const l = sbSetzenLage(q); sbPlatziere(z.typ, { ...z.extra, dreh: l.dreh, ...(l.extra || {}) }, { x: l.x, z: l.z, fest: true }); SB.setzen = z; SB.werkzeug = 'setzen'; }
     return;
   }
@@ -6424,7 +6757,8 @@ canvas.addEventListener('pointermove', e => {
 });
 canvas.addEventListener('pointerup', () => {
   if (zustand !== 'baukasten' || !sbMaus) return;
-  if (sbMaus.art === 'ziehen' && sbMaus.bewegt && SB.auswahl && ['start', 'turbo', 'tunnel', 'bruecke'].includes(SB.auswahl.typ)) { if (!sbAndocken(SB.auswahl)) sbNeuBauen(SB.auswahl); }
+  if (sbMaus.art === 'ziehen' && sbMaus.bewegt && SB.auswahl && ['start', 'turbo', 'tunnel', 'bruecke', 'rampe', 'schanze'].includes(SB.auswahl.typ)) { if (!sbAndocken(SB.auswahl)) sbNeuBauen(SB.auswahl); }
+  if (sbMaus.art === 'ziehen' && sbMaus.bewegt && SB.auswahl && SB.auswahl.typ === 'grind') { const [mx, mz] = sbGrindMitte(SB.auswahl); sbGrindNeu(SB.auswahl, mx, mz); sbNeuBauen(SB.auswahl); }
   if ((sbMaus.art === 'ziehen' || sbMaus.art === 'griff') && sbMaus.bewegt) { sbSpeichern(); sbPanel('objekt'); }
   if (sbMaus.art === 'pfadziehen') sbSpeichern();
   if (sbMaus.art === 'pinsel') { sbGelaendeNeu(); sbSpeichern(); }
@@ -6528,6 +6862,13 @@ function sbPanel(tab) {
     if (o.typ === 'laterne') h += `<label class="sbFeld sbCheck"><input type="checkbox" data-o="licht" ${o.licht !== false ? 'checked' : ''}> Licht an</label>`;
     if (o.typ === 'plakat') h += `<label class="sbFeld sbCheck"><input type="checkbox" data-o="beidseitig" ${o.beidseitig ? 'checked' : ''}> Plakat auf beiden Seiten</label>`;
     if (o.typ === 'dach') h += `<div class="sbKnoepfe"><button data-akt="dachhaus">Auf das Haus darunter setzen</button></div>`;
+    if (o.typ === 'rampe' || o.typ === 'schanze') {
+      const [ohne, mit] = sbSprungweite(o);
+      h += `<label class="sbFeld sbCheck"><input type="checkbox" data-o="turbo" ${sbRampeTurbo(o) ? 'checked' : ''}> Turbo-Streifen auf der Rampe</label><div class="sbKnoepfe"><button data-akt="andocken">In die Straße stecken</button><button data-akt="drehen" data-grad="180">Richtung umdrehen</button></div>
+        <p class="sbLeer">Sprungweite bei Vollgas: etwa ${ohne} m, mit Turbo etwa ${mit} m.${o.typ === 'schanze' ? ` Die Lücke ist ${Math.round(sbSchanzeMasse(o).gap)} m – ${mit < sbSchanzeMasse(o).gap ? '⚠ zu weit, das schafft niemand! Absprung höher oder Lücke kleiner machen.' : ohne < sbSchanzeMasse(o).gap ? 'nur mit Turbo zu schaffen.' : 'schafft man auch ohne Turbo.'} Darunter z. B. einen See oder Lava setzen.` : ''}</p>`;
+    }
+    if (o.typ === 'grind') h += `<div class="sbKnoepfe"><button data-akt="grindseite">Andere Straßenseite</button></div><p class="sbLeer">Draufspringen (Leertaste / Ⓧ) – das Kart grindet schräg auf der Stange, 10 km/h schneller. Nochmal springen = runter, am Ende hört sie von allein auf. Zum Versetzen ziehen – sie legt sich wieder an den Straßenrand.</p>`;
+    if (o.typ === 'lava') h += `<p class="sbLeer">Wer hineinfährt, versinkt kurz, verliert 2 Sekunden und steht dann wieder auf der Strecke. Größe mit + / − oder Breite und Länge ändern.</p>`;
     if (o.typ === 'tunnel' || o.typ === 'bruecke') h += `<div class="sbKnoepfe"><button data-akt="andocken">Auf die Straße setzen</button></div><p class="sbLeer">${o.typ === 'bruecke' ? 'Die Brücke ist befahrbar: über die Auffahrten hoch und drüber, unten durch geht es zwischen den Pfeilern.' : 'Zum Versetzen ziehen – beim Loslassen setzt sich der Tunnel wieder mittig auf die Straße.'}</p>`;
     const teile = sbTeile(o);
     if (teile) h += `<h4>Bauteile</h4><p class="sbLeer">Jedes Teil bekommt seine eigene Farbe und Textur (Bilder und Videos lädst du unter „Bibliothek“ hoch). Mit Textur gilt deren Farbe.</p>` + teile.map(t => {
@@ -6597,6 +6938,7 @@ $('#sbUi').addEventListener('change', async e => {
     const o = SB.auswahl, k = el.dataset.o;
     o[k] = k === 'rechts' ? !!el.value : sbWertLesen(el);
     if (k === 'art' && o.typ === 'wand' && !el.value) delete o.art;
+    if (o.typ === 'grind' && k === 'laenge') { const [mx, mz] = sbGrindMitte(o); sbGrindNeu(o, mx, mz, o.seite); }
     sbNeuBauen(o); sbSpeichern();
     if (k === 'art') sbPanel('objekt');
     return;
@@ -6662,6 +7004,7 @@ $('#sbUi').addEventListener('click', e => {
   if (!b) return;
   if (b.dataset.tab) sbPanel(b.dataset.tab);
   else if (b.dataset.kat) { SB.kat = b.dataset.kat; sbKatalog(); }
+  else if (b.dataset.akt === 'grindseite' && SB.auswahl) { const o = SB.auswahl, [mx, mz] = sbGrindMitte(o); if (sbGrindNeu(o, mx, mz, -(o.seite || 1))) { sbNeuBauen(o); sbSpeichern(); sbPanel('objekt'); } }
   else if (b.dataset.k) sbKatalogWahl(b.dataset.k);
   else if (b.dataset.akt === 'dachhaus' && SB.auswahl) { const o = SB.auswahl; if (sbDachAnpassen(o, o.x, o.z)) { sbNeuBauen(o); sbSpeichern(); sbPanel('objekt'); sage('Dach sitzt auf dem Haus.', 2); } else sage('Unter dem Dach steht kein Haus aus Wänden – zieh es erst über die Wände.', 3); }
   else if (b.dataset.typ) sbPlatziere(b.dataset.typ);
