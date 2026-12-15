@@ -180,6 +180,26 @@ body{background:#000}
 #rennHud .item{position:fixed;left:50%;top:14px;transform:translateX(-50%);width:84px;height:84px;border-radius:16px;background:#0008;border:3px solid #fff8;display:flex;align-items:center;justify-content:center;font-size:52px}
 #rennHud .tempo{position:fixed;right:24px;bottom:18px;font-size:clamp(20px,2.6vw,30px);font-weight:700;color:#fff}
 #karte{position:fixed;left:16px;bottom:16px;width:180px;height:180px;background:#0005;border-radius:14px}
+#warteraum{background:#000a;z-index:9}
+.wbox{background:#140f16f5;border:1px solid #ffffff26;border-radius:16px;padding:18px 22px;width:min(520px,calc(100vw - 32px));max-height:90vh;overflow:auto;box-shadow:0 12px 40px #000a;font-family:Rubik,system-ui,sans-serif;color:var(--ink)}
+.wbox h2{margin:0 0 6px;font-size:24px}
+#wrZeit{font-size:34px;font-weight:700;margin:6px 0;color:#ffd23f}
+#wrListe{list-style:none;padding:0;margin:8px 0;display:flex;flex-direction:column;gap:6px}
+#wrListe li{background:#ffffff0d;border-radius:10px;padding:8px 12px;font-size:16px}
+#wrListe li.ich{outline:2px solid var(--acc)}
+#wrListe small{color:#a59c92;margin-left:6px}
+#rnTafel{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:#0008}
+#rnTafel.hide{display:none}
+#rnTab{width:100%;border-collapse:collapse;margin:8px 0;font-size:16px}
+#rnTab th{text-align:left;color:#a59c92;font-weight:500;font-size:13px;padding:4px 8px}
+#rnTab td{padding:7px 8px;border-top:1px solid #ffffff12}
+#rnTab tr.ich td{background:#c0281f33;font-weight:700}
+#rnTab small{color:#a59c92;font-weight:400}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:10px 0 4px}
+.pod{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:31%;border-radius:12px 12px 4px 4px;padding:8px 4px;text-align:center}
+.pod b{font-size:16px;word-break:break-word}.pod span{font-size:13px;opacity:.85}.pod i{font-style:normal;font-size:30px;font-weight:800}
+.pod.p1{height:170px;background:linear-gradient(#ffd23f,#b98a00);color:#2a1d00}.pod.p2{height:135px;background:linear-gradient(#e6edf3,#8996a3);color:#1d242b}.pod.p3{height:110px;background:linear-gradient(#f0a868,#9a5520);color:#2a1406}
+.rennenLos{width:100%;margin-top:10px;min-height:48px;font-size:18px;font-weight:700;background:var(--acc);border-color:#ff8a80}
 #countdown{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);font:700 clamp(64px,12vw,150px)/1 Rubik,sans-serif;color:#fff;text-shadow:0 6px 0 #c0281f,0 0 30px #000;z-index:4;pointer-events:none;animation:cd .9s ease-out}
 @keyframes cd{0%{transform:translate(-50%,-50%) scale(1.8);opacity:0}25%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{opacity:.9}}
 .rennKarte{position:fixed;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;background:#000a}
@@ -208,6 +228,8 @@ body{background:#000}
   <canvas id="karte" width="180" height="180"></canvas>
 </div>
 <div id="countdown" class="hide"></div>
+<div id="warteraum" class="ov hide"><div class="wbox"><h2>🏁 Online-Rennen</h2><p id="wrCup"></p><p id="wrZeit"></p><ul id="wrListe"></ul><p id="wrKi" class="hinweis"></p><button id="wrRaus">Verlassen</button></div></div>
+<div id="rnTafel" class="hide"><div class="wbox"><h2 id="rnTitel"></h2><table id="rnTab"></table><p id="rnInfo"></p><button id="rnRaus">Rennen verlassen</button></div></div>
 <div id="rennPause" class="rennKarte hide"><div class="box"><h2>Pause</h2><div class="knoepfe"><button id="pWeiter">Weiter</button><button id="pMenue">Zur Lobby</button></div><p style="margin-top:12px;font-size:13px">Steuerkreuz wählen · Ⓐ bestätigen · Ⓑ / Start weiter</p></div></div>
 <div id="rennErgebnis" class="rennKarte hide"><div class="box"><h2>Ergebnis</h2><table><tbody id="ergebnisListe"></tbody></table><p id="ergebnisInfo"></p><div class="knoepfe"><button id="eNochmal">Nochmal fahren</button><button id="eMenue">Zur Lobby</button></div></div></div>
 <style>
@@ -262,6 +284,7 @@ body{background:#000}
         <h3 class="cupKopf">Cup</h3>
         <div id="cupWahl" role="radiogroup" aria-label="Cup wählen"></div>
         <p id="cupStrecken"></p>
+        <button id="rennenLos" class="rennenLos">🏁 Online-Rennen starten</button>
       </div>
       <div id="lobby"><h3>Online <span id="lobbyZahl"></span></h3><ul id="lobbyListe"></ul>
         <h3 class="chatKopf">Chat</h3>
@@ -1639,7 +1662,7 @@ function lSetze(id, wert, stufe) {
 }
 function leistungMessen() {
   const el = $('#leistung');
-  const an = zustand === 'baukasten' || zustand === 'testfahrt';
+  const an = zustand === 'baukasten' || (zustand === 'testfahrt' && !TF.online);
   if (!an) { if (!el.classList.contains('hide')) el.classList.add('hide'); LM.bilder = 0; LM.seit = performance.now(); return; }
   if (el.classList.contains('hide')) el.classList.remove('hide');
   el.classList.toggle('tf', zustand === 'testfahrt');
@@ -1685,6 +1708,12 @@ function schleife() {
   tweensUpdate(dt);
   if (msgTimer > 0) { msgTimer -= dt; if (msgTimer <= 0) $('#msg').style.opacity = 0; }
   if (zustand === 'testfahrt' || zustand === 'baukasten') { SB_LW.schritt(dt); sbLavaSchritt(dt); }
+  if (zustand === 'testfahrt' && TF.aktiv && TF.online) {
+    onlineSchritt(dt);
+    renderer.render(SB.scene, TF.cam);
+    leistungMessen();
+    return;
+  }
   if (zustand === 'testfahrt' && TF.aktiv) {
     tfSchritt(dt);
     renderer.render(SB.scene, TF.cam);
@@ -3045,7 +3074,7 @@ function cupsZeigen() {
   box.innerHTML = cups.map((c, i) => `<button type="button" role="radio" aria-checked="${i === cupWahl}" class="${i === cupWahl ? 'an' : ''}" data-cupwahl="${i}"><img alt="" data-cupbild="${i}"><span>${esc(c.name)}</span><small>${c.strecken.length} / ${CUP_STRECKEN} Strecken</small></button>`).join('');
   box.querySelectorAll('[data-cupbild]').forEach(img => cupBild(+img.dataset.cupbild).then(url => { img.src = url; }));
   const c = cups[cupWahl], namen = Array.from({ length: CUP_STRECKEN }, (_, n) => { const st = c && sbStrecken().find(x => x.id === c.strecken[n]); return `${n + 1}. ${st ? esc(st.name) : '<span style="color:#7d746b">– noch keine Strecke –</span>'}`; });
-  $('#cupStrecken').innerHTML = c ? `<b>${esc(c.name)}</b> · je 3 Runden<br>${namen.join('<br>')}<br><small style="color:#8a8078">Rennen werden noch freigeschaltet.</small>` : '';
+  $('#cupStrecken').innerHTML = c ? `<b>${esc(c.name)}</b> · je 3 Runden<br>${namen.join('<br>')}<br><small style="color:#8a8078">Online gegen andere – freie Plätze bis 8 fahren KI-Fahrer.</small>` : '';
 }
 function cupWechsel(d) {
   if (!lobbyOffen()) return;
@@ -4184,6 +4213,7 @@ function tfFahre(k, e, dt, W, s) {
   k.art = b.wasser != null && k.y < b.wasser - 0.3 ? 'wasser' : b.art;
   if (k.spieler && (vorher === 'wasser') !== (k.art === 'wasser')) sound('platsch');
   if (k.y < -40) { tfZurueck(k); return; }
+  if (!k.spieler) { if (Math.hypot(k.vx, k.vz) < 2) k.steh = (k.steh || 0) + dt; else k.steh = 0; if (k.steh > 3) { k.steh = 0; tfZurueck(k); return; } }
   // Turbo-Felder & Item-Kisten
   for (const t of W.turbos) {
     if (Math.abs(k.y - t.gy) > 2.5) continue;
@@ -4483,7 +4513,7 @@ async function tfStart() {
   if (!istAdmin() || TF.laedt || TF.aktiv || !SB.strecke) return;
   if (document.activeElement) document.activeElement.blur();
   sbWerkzeug(''); sbAuswahl(null);
-  TF.laedt = true;
+  TF.laedt = true; TF.online = null;
   let vorlage = null;
   try { vorlage = await ladeFahrerModell(fahrerWahl); } catch (e) { console.warn(e); }
   // Gegner fahren die anderen echten Fahrer (Platzhalter-Kart nur, wenn es keine Modelle gibt)
@@ -4805,7 +4835,9 @@ function sbStrecken() {
   return C.strecken;
 }
 const CUP_STD = [{ id: 'c1', name: 'Bronze-Cup' }, { id: 'c2', name: 'Silber-Cup' }, { id: 'c3', name: 'Gold-Cup' }];
-const CUP_STRECKEN = 3;   // Strecken pro Cup, nacheinander gefahren, je 3 Runden
+const CUP_STRECKEN = 4;   // Strecken pro Cup, nacheinander gefahren, je 3 Runden
+const PUNKTE_STD = [7, 5, 4, 3, 3, 2, 1, 0];
+const cupPunkte = () => Array.isArray(C.punkte) && C.punkte.length ? C.punkte : PUNKTE_STD;
 function sbCups() {
   if (!Array.isArray(C.cups)) C.cups = [];
   if (!C.cups3) {   // auf drei Cups bringen (alter Standard „Flower Cup“ wird zum Bronze-Cup)
@@ -5811,9 +5843,10 @@ SB_BAU.bruecke = (g, o) => {
       for (let k = 0; k <= 16; k++) { const a = Math.PI - Math.PI * k / 16; s.lineTo(za + rx + Math.cos(a) * rx, sp + Math.sin(a) * ry); }
       s.lineTo(zb, 0);
       const zp = -L / 2 + L * i / n;
-      waende.push([-B / 2, zp - (i ? pw / 2 : 0), B / 2, zp - (i ? pw / 2 : 0), 0, Hd], [-B / 2, zp + (i ? pw / 2 : pw), B / 2, zp + (i ? pw / 2 : pw), 0, Hd]);
+      // Pfeiler blocken nur unten (unter den Bögen) – wer oben über die Auffahrt kommt, fährt darüber
+      waende.push([-B / 2, zp - (i ? pw / 2 : 0), B / 2, zp - (i ? pw / 2 : 0), 0, Hd - 1.4 * sk], [-B / 2, zp + (i ? pw / 2 : pw), B / 2, zp + (i ? pw / 2 : pw), 0, Hd - 1.4 * sk]);
     }
-    waende.push([-B / 2, L / 2, B / 2, L / 2, 0, Hd], [-B / 2, L / 2 - pw, B / 2, L / 2 - pw, 0, Hd]);
+    waende.push([-B / 2, L / 2, B / 2, L / 2, 0, Hd - 1.4 * sk], [-B / 2, L / 2 - pw, B / 2, L / 2 - pw, 0, Hd - 1.4 * sk]);
     s.lineTo(L / 2, 0); s.lineTo(L / 2, Hd); s.lineTo(-L / 2, Hd); s.closePath();
     const koerper = new THREE.ExtrudeGeometry(s, { depth: B, bevelEnabled: false, curveSegments: 1 });
     g.add(sbVerschmolzen([sbTeil(koerper, B / 2, 0, 0, 0, -Math.PI / 2, 0)], sbTM(o, 'pfeiler', { map: S2.stein, rx: 0.3, ry: 0.3, rau: 0.95 })));
@@ -5859,6 +5892,7 @@ SB_BAU.bruecke = (g, o) => {
     for (let i = 0; i < 4; i++) for (const r of [1, -1]) {
       const za = r * (L / 2 + R * i / 4), zb = r * (L / 2 + R * (i + 1) / 4), ya = Hd * (1 - i / 4), yb = Hd * (1 - (i + 1) / 4);
       waende.push([x, za, x, zb, Math.max(0, yb - 0.3 * sk), ya + 1.1 * sk]);
+      if (Math.min(ya, yb) > 0.9) waende.push([s * B / 2, za, s * B / 2, zb, 0, Math.min(ya, yb) - 0.6]);   // von der Seite nicht unter die Auffahrt
     }
   }
   g.userData.waende = waende; g.userData.kreise = kreise;
@@ -6946,10 +6980,11 @@ function sbPanel(tab) {
       <p class="sbLeer">Unterwasser-Strecken: einen See setzen und die Straße hindurchziehen – das Kart verwandelt sich von selbst.</p>`;
     p.querySelectorAll('[data-itembild]').forEach(img => itemBild(spielItems()[+img.dataset.itembild]).then(url => { img.src = url; }));
   } else if (tab === 'cups') {
-    p.innerHTML = `<h4>Cups</h4><p class="sbLeer">Lege fest, welche Strecken zu welchem Cup gehören (höchstens 3) – in dieser Reihenfolge werden sie später gefahren, je 3 Runden. Einfacher geht es im Reiter „Strecke“.</p>` +
+    p.innerHTML = `<h4>Cups</h4><p class="sbLeer">Lege fest, welche Strecken zu welchem Cup gehören (höchstens 4) – in dieser Reihenfolge werden sie später gefahren, je 3 Runden. Einfacher geht es im Reiter „Strecke“.</p>` +
       sbCups().map((c, i) => `<div class="sbCup"><div class="sbZeile"><input data-cupname="${i}" value="${esc(c.name)}" maxlength="30"><button data-cupweg="${i}" title="Cup löschen">✕</button></div>
         ${sbStrecken().map(st => `<label class="sbCheck"><input type="checkbox" data-cup="${i}" data-strecke="${esc(st.id)}" ${c.strecken.includes(st.id) ? 'checked' : ''}> ${esc(st.name)}${c.strecken.includes(st.id) ? ` <small>(Nr. ${c.strecken.indexOf(st.id) + 1})</small>` : ''}</label>`).join('')}</div>`).join('') +
-      `<button data-akt="cupneu">+ Cup hinzufügen</button>`;
+      `<button data-akt="cupneu">+ Cup hinzufügen</button>
+      <h4>Punkte je Platz</h4>${sbFeld('1. bis 8. Platz, mit Komma getrennt', `<input data-punkte value="${esc(cupPunkte().join(', '))}">`)}<p class="sbLeer">Nach jedem Rennen gibt es diese Punkte. Wer nach allen Strecken die meisten Punkte hat, gewinnt den Cup.</p>`;
   }
 }
 function sbStreckenListe() {
@@ -7024,6 +7059,7 @@ $('#sbUi').addEventListener('change', async e => {
     if (c) { c.strecken = c.strecken.filter(x => x !== SB.strecke.id); c.strecken.splice(+el.value, 0, SB.strecke.id); sbSpeichern(); sbPanel('strecke'); }
     return;
   }
+  if (el.dataset.punkte != null) { const z = el.value.split(/[ ,;]+/).map(Number).filter(n => Number.isFinite(n) && n >= 0).slice(0, 8); if (z.length) { while (z.length < 8) z.push(0); C.punkte = z; sbSpeichern(); } sbPanel('cups'); return; }
   if (el.dataset.cupname != null) { sbCups()[+el.dataset.cupname].name = el.value.trim().slice(0, 30) || 'Cup'; sbSpeichern(); return; }
   if (el.dataset.cup != null) {
     const c = sbCups()[+el.dataset.cup], id = el.dataset.strecke;
@@ -7087,6 +7123,370 @@ $('#sbUi').addEventListener('click', e => {
 
 $('#sbOeffnen').addEventListener('click', sbOeffnen);
 canvas.addEventListener('contextmenu', e => { if (zustand === 'baukasten') e.preventDefault(); });
+
+
+// ================= ONLINE-CUP-RENNEN =================
+// Lobby → Cup wählen → Warteraum (max. 20 s oder bis 8 Spieler) → die Strecken des Cups nacheinander, je 3 Runden.
+// Freie Plätze bis 8 fahren KI-Fahrer (gerechnet vom ersten Spieler, dem „Host“). Punkte wie bei Mario Kart.
+const ON = { raum: null, phase: '', timer: null, sendet: false, offset: 0, idx: -1, start: 0, teil: [], ich: '', host: false, daten: {}, laedt: false, tafel: '', cd: -1, escZeit: 0, echte: [] };
+const RUNDEN_ONLINE = 3;
+const serverJetzt = () => Date.now() + ON.offset;
+function onlineName(t) {
+  if (t.mensch) return t.name;
+  const e = ON.echte.length ? ON.echte[t.ki % ON.echte.length] : null;
+  return (e != null && fahrerListe()[e] ? fahrerListe()[e].name : 'KI') + ' (KI)';
+}
+async function onlineBeitreten() {
+  if (!serverDa || !spielerName) { sage('Online-Rennen gehen nur auf dem Spieleserver mit Anmeldung.', 3); return; }
+  const cup = sbCups()[cupWahl];
+  if (!cup || !cup.strecken.some(id => sbStrecken().some(s => s.id === id))) { sage('In diesem Cup sind noch keine Strecken.', 3); return; }
+  try {
+    const j = await api('rennen', { aktion: 'beitreten', cup: cup.id, fahrer: fahrerWahl, strecken: cup.strecken });
+    ON.raum = j.raum; ON.phase = ''; ON.idx = -1; ON.tafel = ''; ON.cd = -1;
+    ON.echte = await fahrerMitModell();
+    $('#warteraum').classList.remove('hide');
+    onlineVerarbeiten(j, 0);
+    clearInterval(ON.timer); ON.timer = setInterval(onlineTick, 450);
+  } catch (e) { sage(e.message, 3); }
+}
+function onlineZustand(k) {
+  const r2 = v => Math.round(v * 100) / 100;
+  return [r2(k.x), r2(k.y), r2(k.z), Math.round(k.kurs * 1000) / 1000, r2(k.vx), r2(k.vz), r2(k.vy), k.luft ? 1 : 0, k.drift || 0, k.boost > 0 ? 1 : 0, k.grind ? (k.grind.seite || 1) * (k.grindDir || 1) : 0, r2(k.netzLenk || 0), k.lava > 0 ? 1 : 0];
+}
+async function onlineTick() {
+  if (ON.sendet || !ON.raum) return;
+  ON.sendet = true;
+  const body = { aktion: 'tick', raum: ON.raum };
+  if (TF.aktiv && TF.online && TF.spieler && !ON.laedt && TF.online.idx === ON.idx && serverJetzt() > ON.start) {
+    const k = TF.spieler;
+    body.s = onlineZustand(k); body.f = k.fortschritt ?? -1e9; if (k.fertig) body.fertig = k.fertig;
+    if (ON.host) body.ki = TF.karts.filter(x => x.kiId && !x.puppe).map(x => ({ id: x.kiId, s: onlineZustand(x), f: x.fortschritt ?? -1e9, fertig: x.fertig || 0 }));
+  }
+  const t0 = Date.now();
+  try { const j = await api('rennen', body); onlineVerarbeiten(j, Date.now() - t0); }
+  catch (e) { if (e.status === 404 || e.status === 401) { sage(e.message, 3); onlineBeenden(); } }
+  ON.sendet = false;
+}
+function onlineVerarbeiten(j, rtt) {
+  ON.offset = ON.offset ? ON.offset * 0.8 + (j.jetzt + rtt / 2 - Date.now()) * 0.2 : j.jetzt + rtt / 2 - Date.now();
+  ON.ich = j.ich; ON.start = j.start; ON.daten = j.daten || {};
+  const warHost = ON.host; ON.host = !!j.host;
+  if (j.teilnehmer) ON.teil = j.teilnehmer;
+  const cup = sbCups().find(c => c.id === j.cup);
+  if (j.phase === 'warten') {
+    const rest = Math.max(0, Math.ceil((j.bis - j.jetzt) / 1000)), n = j.wartend.length;
+    $('#wrCup').textContent = (cup ? cup.name : 'Cup') + ` · ${j.strecken.length} Strecke${j.strecken.length === 1 ? '' : 'n'} · je ${RUNDEN_ONLINE} Runden`;
+    $('#wrZeit').textContent = `Start in ${rest} s`;
+    $('#wrListe').innerHTML = j.wartend.map(p => `<li class="${p.name === spielerName ? 'ich' : ''}">🏎️ ${esc(p.name)} <small>${esc((fahrerListe()[p.fahrer] || {}).name || '')}</small></li>`).join('');
+    $('#wrKi').textContent = n < 8 ? `${n} von 8 – die übrigen ${8 - n} Plätze fahren KI-Fahrer.` : 'Voll – gleich geht es los!';
+  } else $('#warteraum').classList.add('hide');
+  if (j.phase === 'fahren' && j.idx !== ON.idx && !ON.laedt) { ON.idx = j.idx; onlineStreckeLaden(j); }
+  if (TF.online && warHost !== ON.host) for (const k of TF.karts) if (k.kiId) { k.puppe = !ON.host; if (ON.host) k.wegIdx = tfNaechsterWegIdx(TF.W, k.x, k.z); }
+  if ((j.phase === 'zwischen' || j.phase === 'ende') && ON.tafel !== j.phase + j.idx) { ON.tafel = j.phase + j.idx; onlineTafel(j, cup); }
+  if (j.phase === 'fahren') $('#rnTafel').classList.add('hide');
+  if (ON.phase !== j.phase && j.phase !== 'warten') { clearInterval(ON.timer); ON.timer = setInterval(onlineTick, 70); }
+  ON.phase = j.phase;
+}
+function tfNaechsterWegIdx(W, x, z) {
+  if (!W.wege.length) return 0;
+  const P = W.wege[0].P; let bd = Infinity, bi = 0;
+  P.forEach((p, i) => { const d = (p[0] - x) ** 2 + (p[2] - z) ** 2; if (d < bd) { bd = d; bi = i; } });
+  return bi;
+}
+// Kart aus einem Modell bauen (Testfahrt und Online-Rennen)
+function tfKartAusModell(mod, farbe, x, z, kurs, spieler, W, s) {
+  mod.g.rotation.order = 'YXZ';
+  mod.prop = propellerModell(); mod.prop.position.set(0, 0.55, -1.5); mod.prop.scale.setScalar(0.001); mod.g.add(mod.prop);
+  mod.itemHalter = new THREE.Group(); mod.itemHalter.position.set(0, 2.2, -0.9); mod.g.add(mod.itemHalter);
+  SB.scene.add(mod.g);
+  { mod.g.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(mod.g, true), gr = bx.getSize(new THREE.Vector3());
+    mod.schatten = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: kontaktSchattenBild(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+    mod.schattenGroesse = [Math.max(1.4, Math.min(gr.x, 3.5)) * 1.25, Math.max(2, Math.min(gr.z, 5)) * 1.18];
+    mod.schatten.renderOrder = 4; SB.scene.add(mod.schatten); }
+  const y = tfBoden(W, s, x, z, 50).y;
+  const k = { spieler, mod, farbe, x, y, z, vx: 0, vz: 0, vy: 0, kurs, luft: false, hop: false, drift: 0, driftLad: 0, driftAlt: false, boost: 0, item: '', art: 'asphalt',
+    hangVor: 0, pitch: 0, roll: 0, gier: 0, trafo: 0, roulette: 0, lenkWeich: 0, radTempo: 0, naechstes: null, sicherZeit: 0, sicher: { x, z, y, kurs }, koennen: spieler ? 1 : 0.86 + Math.random() * 0.08, spur: (Math.random() - 0.5) * 0.8, wegIdx: tfNaechsterWegIdx(W, x, z) };
+  return k;
+}
+async function onlineStreckeLaden(j) {
+  ON.laedt = true;
+  try {
+    const st = sbStrecken().find(s => s.id === j.strecken[j.idx]);
+    if (!st) { sage('Diese Strecke fehlt hier – bitte die Seite neu laden.', 4); return; }
+    if (TF.aktiv) onlineKartsWeg();
+    if (!SB.scene) {
+      SB.scene = new THREE.Scene(); SB.cam = new THREE.PerspectiveCamera(55, 16 / 9, 0.5, 2000);
+      const gitter = new THREE.GridHelper(600, 300, 0xffffff, 0xffffff); gitter.material.transparent = true; gitter.material.opacity = 0.12; gitter.position.y = 0.01; gitter.name = 'gitter'; SB.scene.add(gitter);
+    }
+    lobbySchliessen(); $('#warteraum').classList.add('hide');
+    for (const id of ['#titelUi', '#spieler', '#login', '#zahnrad', '#lobbyFenster', '#sbUi']) $(id).classList.add('hide');
+    sbLade(st);
+    const W = tfWelt(st); TF.W = W; TF.s = st;
+    const start = W.start, fx = Math.sin(start.kurs), fz = Math.cos(start.kurs);
+    const vorlagen = await Promise.all(ON.teil.map(t => ladeFahrerModell(t.mensch ? t.fahrer : (ON.echte.length ? ON.echte[t.ki % ON.echte.length] : 0)).catch(() => null)));
+    TF.karts = [];
+    ON.teil.forEach((t, n) => {
+      const { quer, zurueck } = startPlatz(n), x = start.x - fx * zurueck + fz * quer, z = start.z - fz * zurueck - fx * quer;
+      const ich = t.id === ON.ich, farbe = KART_FARBEN[n % KART_FARBEN.length], platz = t.mensch ? t.fahrer : (ON.echte[t.ki % Math.max(1, ON.echte.length)] ?? 0);
+      const mod = vorlagen[n] ? glbKart(vorlagen[n], platz) : baueKart(farbe);
+      const k = tfKartAusModell(mod, farbe, x, z, start.kurs, ich, W, st);
+      Object.assign(k, { netzId: t.id, kiId: t.mensch ? null : t.id, puppe: !ich && !(ON.host && !t.mensch), name: onlineName(t), fertig: 0, weg: t.weg });
+      if (t.weg) { k.mod.g.visible = false; if (k.mod.schatten) k.mod.schatten.visible = false; }
+      TF.karts.push(k);
+    });
+    TF.spieler = TF.karts.find(k => k.spieler) || TF.karts[0];
+    // Runden ab der Ziellinie zählen (Start hinter der Linie zählt als Runde 0)
+    const weg = W.wege[0], n = weg ? weg.P.length : 1, linie = W.ziellinie || W.start, lin = tfNaechsterWegIdx(W, linie.x, linie.z), zu = !!(st.objekte.find(o => o.typ === 'pfad' && o.geschlossen));
+    for (const k of TF.karts) { const i = tfNaechsterWegIdx(W, k.x, k.z); k.platzIdx = i; k.runde = (i - lin) > n / 2 ? -1 : 0; k.fortschritt = k.runde * n + i; }
+    TF.online = { idx: j.idx, lin, n, ziel: zu ? lin + RUNDEN_ONLINE * n : n - 3, runden: zu ? RUNDEN_ONLINE : 1 };
+    if (!TF.hilfeText) TF.hilfeText = $('#tfHud .tfHilfe').innerHTML;
+    $('#tfHud .tfHilfe').innerHTML = 'Gas: ↑ / W / Ⓐ / RT · Bremse: ↓ / S / Ⓑ / LT · Sprung: Leertaste / Ⓧ · Drift: Shift / RB · Item: E / LB / Ⓨ · R: zurück auf die Strecke · 2× Esc / Start: Rennen verlassen';
+    TF.karten = TF.karts; TF.platz = 0;
+    tfKarteVorbereiten(W);
+    $('#tfPlatz').classList.remove('hide');
+    TF.cam.position.set(TF.spieler.x - fx * 8, TF.spieler.y + 4, TF.spieler.z - fz * 8);
+    TF.nebel = SB.scene.fog; TF.himmel = SB.scene.background; TF.unten = false;
+    TF.spuren = spurSystem(); SB.scene.add(TF.spuren.mesh);
+    { const gi = SB.scene.getObjectByName('gitter'); if (gi) gi.visible = false; }
+    TF.aktiv = true; zustand = 'testfahrt'; ON.cd = -1;
+    $('#tfHud').classList.remove('hide'); $('#rnTafel').classList.add('hide');
+    motorStart(); musikQuelle = ''; musikFuerZustand();
+  } finally { ON.laedt = false; }
+}
+function onlineKartsWeg() {
+  for (const k of TF.karts) { SB.scene.remove(k.mod.g); if (k.mod.schatten) SB.scene.remove(k.mod.schatten); }
+  if (TF.spuren) { SB.scene.remove(TF.spuren.mesh); TF.spuren.mesh.geometry.dispose(); TF.spuren = null; }
+  TF.karts = []; TF.aktiv = false;
+  if (TF.nebel !== undefined && SB.scene) { SB.scene.fog = TF.nebel; SB.scene.background = TF.himmel; }
+  $('#tfWasser').classList.add('hide');
+}
+// Andere Spieler (und KI beim Nicht-Host) als Puppen: weich zur gemeldeten Lage, kurz vorausgerechnet
+function onlinePuppe(k, dt) {
+  const d = ON.daten[k.netzId];
+  if (!d || !d.s) return;
+  const s = d.s;
+  if (d !== k.netzAlt) { k.netzAlt = d; k.netzZeit = performance.now(); }
+  const alter = Math.min(0.35, (performance.now() - k.netzZeit) / 1000);
+  const tx = s[0] + s[4] * alter, tz = s[2] + s[5] * alter, ty = s[1];
+  if (Math.hypot(tx - k.x, tz - k.z) > 20) { k.x = tx; k.z = tz; k.y = ty; }
+  const f = Math.min(1, dt * 12);
+  k.x += (tx - k.x) * f; k.z += (tz - k.z) * f; k.y += (ty - k.y) * f;
+  let dk = s[3] - k.kurs; dk = Math.atan2(Math.sin(dk), Math.cos(dk)); k.kurs += dk * f;
+  k.vx = s[4]; k.vz = s[5]; k.vy = s[6]; k.luft = !!s[7]; k.drift = s[8]; k.boost = s[9] ? 0.3 : 0;
+  k.grind = s[10] ? { seite: Math.sign(s[10]) } : null; k.grindDir = 1; k.netzLenk = s[11];
+  k.fortschritt = d.f ?? k.fortschritt; if (d.fertig) k.fertig = d.fertig;
+  const versinkt = !!s[12]; k.mod.g.visible = !k.weg;
+}
+// Schritt im Online-Rennen (statt Testfahrt-Schritt): Countdown, eigene Physik, Puppen, KI beim Host, Ziel
+function onlineSchritt(dt) {
+  const e = rennEingabe();
+  tastenAlt.clear(); for (const t of tasten) tastenAlt.add(t);
+  if (e.start) {
+    if (Date.now() - ON.escZeit < 2500) { onlineBeenden(true); return; }
+    ON.escZeit = Date.now(); sage('Nochmal Esc / Start = Rennen verlassen', 2.5);
+  }
+  const { W, s } = TF, ks = TF.karts, jetzt = serverJetzt(), los = jetzt >= ON.start, O = TF.online;
+  // Countdown 3 – 2 – 1 – LOS
+  const rest = Math.ceil((ON.start - jetzt) / 1000);
+  if (!los && rest <= 3 && rest !== ON.cd) { ON.cd = rest; zeigeCountdown(String(rest)); sound('kiste'); }
+  if (los && ON.cd > 0) { ON.cd = 0; zeigeCountdown('LOS!'); sound('turbo'); }
+  const leer = { lenk: 0, gas: 0, bremse: 0, drift: false, sprung: false, item: false };
+  const eingaben = ks.map(k => {
+    if (k.puppe || !los) return leer;
+    if (k.spieler && !k.fertig) { const ein = tfFahrhilfe(k, e, W, dt); k.netzLenk = ein.lenk; return ein; }
+    const ki = tfKi(k, W); k.netzLenk = ki.lenk; return ki;    // KI-Karts und dein Kart nach dem Ziel
+  });
+  if (los) {
+    const n = Math.max(1, Math.ceil(dt / PH.SCHRITT)), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      ks.forEach((k, j) => { if (!k.puppe) tfFahre(k, i ? { ...eingaben[j], item: false, sprung: false } : eingaben[j], h, W, s); });
+      tfRempeln(ks.filter(k => !k.weg));
+    }
+  }
+  for (const k of ks) if (k.puppe) onlinePuppe(k, dt);
+  ks.forEach((k, j) => { if (k.weg) return; tfModell(k, k.puppe ? { lenk: k.netzLenk || 0, gas: 0, bremse: 0 } : eingaben[j], dt); tfSpuren(k, eingaben[j], dt); });
+  tfSpurenAltern();
+  for (const ki of W.kisten) { if (ki.weg > 0) { ki.weg -= dt; if (ki.weg <= 0 && ki.m) ki.m.visible = true; } else if (ki.m) ki.m.rotation.y += dt * 1.6; }
+  // Fortschritt, Ziel
+  for (const k of ks) {
+    if (k.puppe) continue;
+    tfFortschritt(k, W);
+    if (!k.fertig && los && k.fortschritt >= O.ziel) {
+      k.fertig = Math.max(1, jetzt - ON.start);
+      if (k.spieler) { zeigeCountdown('ZIEL!'); sound('turbo'); }
+    }
+  }
+  // Platz: wer im Ziel ist nach Zeit, sonst nach Fortschritt
+  const reihe = ks.filter(k => !k.weg).slice().sort((a, b) => (a.fertig && b.fertig) ? a.fertig - b.fertig : a.fertig ? -1 : b.fertig ? 1 : (b.fortschritt ?? -1e9) - (a.fortschritt ?? -1e9));
+  const platz = reihe.indexOf(TF.spieler) + 1;
+  if (platz && platz !== TF.platz) { TF.platz = platz; platzBild(platz).then(url => { if (TF.platz === platz) { const img = $('#tfPlatz'); img.src = url; img.style.animation = 'none'; void img.offsetWidth; img.style.animation = ''; } }); }
+  const k = TF.spieler, runde = klemm(Math.floor((k.fortschritt - O.lin) / O.n) + 1, 1, O.runden);
+  const kopf = k.fertig ? `Im Ziel · Platz ${platz}` : `Runde ${runde}/${O.runden}`;
+  if ($('#tfHud .tfOben b').textContent !== kopf) $('#tfHud .tfOben b').textContent = kopf;
+  tfKamera(dt);
+  tfHud();
+  tfKarteZeichnen();
+}
+function onlineTafel(j, cup) {
+  const t = $('#rnTafel'), namen = new Map(ON.teil.map(x => [x.id, onlineName(x)]));
+  if (j.phase === 'zwischen') {
+    const gesamt = new Map(ON.teil.map(x => [x.id, x.punkte]));
+    $('#rnTitel').textContent = `${cup ? cup.name : 'Cup'} · Strecke ${j.idx + 1} von ${j.strecken.length}`;
+    $('#rnTab').innerHTML = '<tr><th>Platz</th><th>Fahrer</th><th>Punkte</th><th>Gesamt</th></tr>' + (j.ergebnis || []).map(e => `<tr class="${e.id === ON.ich ? 'ich' : ''}"><td>${e.platz}.</td><td>${esc(namen.get(e.id) || '?')}${e.fertig ? ` <small>${(e.fertig / 1000).toFixed(2)} s</small>` : ''}${e.weg ? ' <small>(raus)</small>' : ''}</td><td>+${e.punkte}</td><td>${gesamt.get(e.id) ?? 0}</td></tr>`).join('');
+    $('#rnInfo').textContent = j.idx + 1 < j.strecken.length ? 'Gleich geht es auf der nächsten Strecke weiter …' : 'Gleich ist Siegerehrung …';
+  } else {
+    const sortiert = ON.teil.filter(x => !x.weg || !x.mensch).slice().sort((a, b) => b.punkte - a.punkte);
+    $('#rnTitel').textContent = `🏆 Siegerehrung · ${cup ? cup.name : 'Cup'}`;
+    const pod = [1, 0, 2].map(i => sortiert[i] ? `<div class="pod p${i + 1}"><b>${esc(onlineName(sortiert[i]))}</b><span>${sortiert[i].punkte} Punkte</span><i>${i + 1}</i></div>` : '').join('');
+    $('#rnTab').innerHTML = `<tr><td colspan="4"><div class="podium">${pod}</div></td></tr>` + sortiert.slice(3).map((x, i) => `<tr class="${x.id === ON.ich ? 'ich' : ''}"><td>${i + 4}.</td><td>${esc(onlineName(x))}</td><td></td><td>${x.punkte}</td></tr>`).join('');
+    const ichPlatz = sortiert.findIndex(x => x.id === ON.ich) + 1;
+    $('#rnInfo').textContent = ichPlatz ? `Du bist ${ichPlatz}. geworden!` : '';
+    sound('turbo');
+  }
+  t.classList.remove('hide');
+}
+function onlineBeenden(selbst) {
+  clearInterval(ON.timer); ON.timer = null;
+  if (selbst && ON.raum) api('rennen', { aktion: 'verlassen', raum: ON.raum }).catch(() => {});
+  ON.raum = null; ON.phase = ''; ON.idx = -1;
+  $('#warteraum').classList.add('hide'); $('#rnTafel').classList.add('hide');
+  if (TF.online) {
+    onlineKartsWeg(); TF.online = null; motorStop();
+    $('#tfHud').classList.add('hide'); $('#tfHud .tfOben b').textContent = 'Testfahrt';
+    if (TF.hilfeText) $('#tfHud .tfHilfe').innerHTML = TF.hilfeText;
+    zustand = 'titel';
+    $('#zahnrad').classList.toggle('hide', !istAdmin());
+    if (angemeldet()) zeigeSpieler(); else zeigeLogin();
+    musikQuelle = ''; musikFuerZustand();
+    lobbyOeffnen();
+  }
+}
+$('#rennenLos').addEventListener('click', () => onlineBeitreten());
+$('#wrRaus').addEventListener('click', () => onlineBeenden(true));
+$('#rnRaus').addEventListener('click', () => onlineBeenden(true));
+
+// ================= Erster Cup: 4 fertige Strecken (fest erzeugt, bei allen Spielern gleich) =================
+function stdStrecke(id, name, punkte, opt = {}) {
+  const R = sbZufall(id), A = GL_AUFL, h = new Array(A * A).fill(0);
+  const kurve = sbPfadKurve(punkte, true), proben = [];
+  for (let i = 0; i <= 400; i++) { const u = i / 400, p = kurve.getPointAt(u), t = kurve.getTangentAt(u); proben.push({ x: p.x, z: p.z, tx: t.x, tz: t.z }); }
+  const an = u => { const p = kurve.getPointAt(((u % 1) + 1) % 1), t = kurve.getTangentAt(((u % 1) + 1) % 1); const l = Math.hypot(t.x, t.z) || 1; return { x: p.x, z: p.z, tx: t.x / l, tz: t.z / l, dreh: Math.round(THREE.MathUtils.radToDeg(Math.atan2(t.x, t.z)) * 10) / 10 }; };
+  const abstand = (x, z) => Math.min(...proben.map(p => Math.hypot(p.x - x, p.z - z)));
+  // Berge am Rand, Hügel nach Wunsch
+  for (let j = 0; j < A; j++) for (let i = 0; i < A; i++) {
+    const x = -200 + i * 4, z = -200 + j * 4, r = Math.hypot(x, z * 1.1), w = Math.atan2(z, x), f = Math.max(0, (r - 178) / 28);
+    let y = Math.pow(f, 1.4) * ((opt.berg || 18) + 9 * Math.sin(w * 5 + (opt.phase || 0)) + 5 * Math.sin(w * 11 + 1));
+    for (const [hx, hz, hr, hh] of opt.huegel || []) { const d = Math.hypot(x - hx, z - hz); if (d < hr) y += hh * (0.5 + 0.5 * Math.cos(Math.PI * d / hr)); }
+    h[j * A + i] = Math.round(y * 100) / 100;
+  }
+  const s = { id, name, umgebung: 'draussen', himmel: '', boden: '', bodenFarbe: opt.boden || '#5fb84a', bodenWdh: 60, helligkeit: opt.hell || 1, wandHoehe: 4, decke: true, objekte: [], gelaende: { h }, standard: true };
+  let nr = 0;
+  const add = o => { o.id = id + '-' + (++nr); if (o.y == null) o.y = 0; s.objekte.push(o); return o; };
+  add({ typ: 'pfad', x: 0, z: 0, punkte, geschlossen: true, breite: SB_BREITE });
+  const aufStrasse = (u, typ, extra = {}, quer = 0) => { const p = an(u); return add({ typ, x: Math.round((p.x - p.tz * quer) * 10) / 10, z: Math.round((p.z + p.tx * quer) * 10) / 10, dreh: p.dreh, ...extra }); };
+  const neben = (u, quer) => { const p = an(u); return [p.x - p.tz * quer, p.z + p.tx * quer, p.dreh]; };
+  aufStrasse(0.015, 'start', { breite: SB_BREITE });
+  for (const u of opt.items || [0.28, 0.62]) aufStrasse(u, 'itemreihe');
+  for (const [u, q] of opt.turbos || [[0.45, -5], [0.8, 5]]) aufStrasse(u, 'turbo', {}, q);
+  // See unter einer Schanze ausheben
+  const see = (x, z, r) => {
+    const f = GL_GROESSE / (A - 1), wasser = -0.3;
+    for (let j = 0; j < A; j++) for (let i = 0; i < A; i++) { const gx = -200 + i * f, gz = -200 + j * f, d = Math.hypot(gx - x, gz - z); if (d < r + 8) h[j * A + i] = Math.min(h[j * A + i], d < r ? wasser - 3 * (1 - (d / r) ** 2) - 0.2 : wasser + (d - r) / 8 * 0.6); }
+    add({ typ: 'see', x, z, radius: r, wasser });
+  };
+  const haus = (x, z, b, t, art, dach, fenster = 'laeden') => {
+    const W = (x1, z1, x2, z2) => add({ typ: 'wand', x: x1, z: z1, x2, z2, art });
+    W(x, z, x + b, z); W(x + b, z, x + b, z + t); W(x + b, z + t, x, z + t); W(x, z + t, x, z);
+    add({ typ: 'fenster', art: fenster, x: x + b * 0.25, z, dreh: 90, y: 1.2 }); add({ typ: 'fenster', art: fenster, x: x + b * 0.78, z, dreh: 90, y: 1.2 });
+    add({ typ: 'tuer', art: 'holz', x: x + b * 0.52, z, dreh: 90 });
+    add({ typ: 'fenster', art: fenster, x: x + b * 0.5, z: z + t, dreh: 90, y: 1.2 });
+    add({ typ: 'dach', art: dach, x: x + b / 2, z: z + t / 2, breite: Math.min(b, t) + 0.4, tiefe: Math.max(b, t) + 0.4, dreh: b > t ? 90 : 0, y: 4 });
+  };
+  const baeume = (arten, n, innen) => {
+    let gesetzt = 0;
+    for (let v = 0; v < n * 8 && gesetzt < n; v++) {
+      const x = -175 + R() * 350, z = -175 + R() * 350;
+      if (abstand(x, z) < SB_BREITE / 2 + 9 || (innen && !innen(x, z))) continue;
+      add({ typ: 'baum', art: arten[Math.floor(R() * arten.length)], x: Math.round(x), z: Math.round(z), skala: Math.round((0.85 + R() * 0.45) * 100) / 100 }); gesetzt++;
+    }
+  };
+  return { s, an, neben, add, aufStrasse, see, haus, baeume, abstand, R };
+}
+function stdCupStrecken() {
+  const liste = [];
+  // 1 · Dorfrunde: Dorf, Steinbrücke, Laternen
+  {
+    const T = stdStrecke('std-dorf', 'Dorfrunde', [[-150, -80], [60, -86], [130, -30], [125, 60], [20, 95], [-90, 85], [-160, 10]]);
+    T.aufStrasse(0.47, 'bruecke', { art: 'stein', breite: SB_BREITE + 4 });
+    [[-70, -52, 12, 9, 'putz', 'sattel'], [-48, -50, 10, 8, 'ziegel', 'walm'], [-26, -54, 9, 8, 'holz', 'sattel'], [-4, -50, 12, 9, 'putz', 'sattel'], [20, -52, 10, 9, 'ziegel', 'sattel'], [-40, 30, 11, 9, 'putz', 'walm'], [-12, 34, 10, 8, 'ziegel', 'sattel']].forEach(a => T.haus(...a));
+    for (let u = 0.04; u < 0.3; u += 0.045) { const [x, z, d] = T.neben(u, SB_BREITE / 2 + 4); T.add({ typ: 'laterne', art: 'klassisch', x, z, dreh: d }); }
+    T.add({ typ: 'leinwand', x: -60, z: -15, dreh: 200 }); T.add({ typ: 'plakat', art: 'gross', x: 10, z: -125, dreh: 0 });
+    { const [x, z, d] = T.neben(0.88, -(SB_BREITE / 2 + 5)); T.add({ typ: 'plakat', art: 'aufsteller', x, z, dreh: d + 90 }); }
+    T.baeume(['laub', 'tanne', 'birke', 'kirsche', 'busch'], 45);
+    liste.push(T.s);
+  }
+  // 2 · Seesprung: Schanze über den See, Grind-Stange, Turbo-Rampe
+  {
+    const T = stdStrecke('std-see', 'Seesprung', [[-140, -60], [-20, -112], [110, -95], [152, 0], [95, 92], [-5, 62], [-62, 112], [-152, 62]], { phase: 2, boden: '#62bd52', items: [0.2, 0.55, 0.86], turbos: [[0.36, 4], [0.7, -4]] });
+    const p = T.an(0.11); T.see(p.x, p.z, 11);
+    T.aufStrasse(0.11, 'schanze', { breite: SB_BREITE });
+    { const pr = T.s.objekte.find(o => o.typ === 'schanze'); const q = T.an(0.11); pr.x = Math.round(q.x * 10) / 10; pr.z = Math.round(q.z * 10) / 10; }
+    T.aufStrasse(0.42, 'rampe', { art: 'turbo', breite: SB_BREITE });
+    const g = { typ: 'grind', laenge: 34, hoehe: 0.7 }, pk = [];
+    for (let i = 0; i <= 17; i++) { const [x, z] = T.neben(0.6 + i * 0.0045, SB_BREITE / 2 + 2.6); pk.push([x, z]); }
+    Object.assign(g, { x: Math.round(pk[0][0] * 100) / 100, z: Math.round(pk[0][1] * 100) / 100, seite: 1, punkte: pk.map(([x, z]) => [Math.round((x - pk[0][0]) * 100) / 100, Math.round((z - pk[0][1]) * 100) / 100]) }); T.add(g);
+    for (let u = 0.66; u < 0.8; u += 0.035) { const [x, z] = T.neben(u, -(SB_BREITE / 2 + 2.5)); const [x2, z2] = T.neben(u + 0.02, -(SB_BREITE / 2 + 2.5)); T.add({ typ: 'wand', art: 'leitplanke', x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, x2: Math.round(x2 * 10) / 10, z2: Math.round(z2 * 10) / 10 }); }
+    T.haus(-30, -20, 10, 8, 'holz', 'pult', 'kreuz'); T.haus(-8, -12, 9, 8, 'putz', 'sattel');
+    T.baeume(['palme', 'palme', 'laub', 'busch', 'kirsche'], 40);
+    T.add({ typ: 'plakat', art: 'gross', x: 60, z: -135, dreh: 0 });
+    liste.push(T.s);
+  }
+  // 3 · Lavakessel: dunkler Boden, Lava-Becken neben der Strecke, Tunnel, Banden
+  {
+    const T = stdStrecke('std-lava', 'Lavakessel', [[-130, -100], [40, -122], [142, -40], [112, 70], [5, 42], [-58, 112], [-152, 28]], { phase: 4, boden: '#6a5a4a', berg: 26, hell: 0.9, items: [0.25, 0.6, 0.9], turbos: [[0.4, 0], [0.75, -4]] });
+    T.aufStrasse(0.52, 'tunnel', { breite: SB_BREITE + 6, laenge: 34 });
+    for (const [u, q, b, l] of [[0.12, 30, 14, 22], [0.33, -32, 16, 20], [0.68, 34, 12, 26], [0.8, -30, 18, 16]]) { const [x, z, d] = T.neben(u, q); if (T.abstand(x, z) < Math.hypot(b, l) / 2 + SB_BREITE / 2 + 3) continue; T.add({ typ: 'lava', x: Math.round(x), z: Math.round(z), dreh: d, breite: b, laenge: l }); }
+    if (T.abstand(-40, 10) > 36) T.add({ typ: 'lava', x: -40, z: 10, dreh: 20, breite: 24, laenge: 30 });
+    for (let u = 0.02; u < 0.98; u += 0.05) {
+      if (u > 0.45 && u < 0.6) continue;
+      for (const q of [1, -1]) {
+        const [x, z] = T.neben(u, q * (SB_BREITE / 2 + 2.5)), [x2, z2] = T.neben(u + 0.05, q * (SB_BREITE / 2 + 2.5));
+        if (T.abstand((x + x2) / 2, (z + z2) / 2) < SB_BREITE / 2 + 1.8) continue;   // Sehne schneidet in die Kurve: weglassen
+        T.add({ typ: 'wand', art: u > 0.3 && u < 0.4 ? 'reifen' : 'bande', x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, x2: Math.round(x2 * 10) / 10, z2: Math.round(z2 * 10) / 10 });
+      }
+    }
+    for (let u = 0.05; u < 0.98; u += 0.11) { const [x, z, d] = T.neben(u, SB_BREITE / 2 + 6); T.add({ typ: 'laterne', art: 'modern', x, z, dreh: d }); }
+    T.baeume(['tanne', 'busch'], 22);
+    T.add({ typ: 'leinwand', x: 40, z: -60, dreh: 160 });
+    liste.push(T.s);
+  }
+  // 4 · Bergpass: Hügel auf und ab, Stahlbrücke, Grind-Stange, Wald
+  {
+    const T = stdStrecke('std-berg', 'Bergpass', [[-160, -120], [0, -142], [150, -112], [162, 20], [62, 132], [-80, 140], [-170, 40]], { phase: 1, berg: 30, boden: '#58a84a', huegel: [[0, 0, 90, 14], [150, -50, 40, 8], [-120, 100, 45, 9]], items: [0.22, 0.5, 0.78], turbos: [[0.35, -4], [0.65, 4], [0.92, 0]] });
+    T.aufStrasse(0.33, 'bruecke', { art: 'stahl', breite: SB_BREITE + 4, laenge: 44 });
+    T.aufStrasse(0.08, 'rampe', { breite: SB_BREITE });
+    const g = { typ: 'grind', laenge: 30, hoehe: 0.7 }, pk = [];
+    for (let i = 0; i <= 15; i++) { const [x, z] = T.neben(0.7 + i * 0.0045, -(SB_BREITE / 2 + 2.6)); pk.push([x, z]); }
+    Object.assign(g, { x: Math.round(pk[0][0] * 100) / 100, z: Math.round(pk[0][1] * 100) / 100, seite: -1, punkte: pk.map(([x, z]) => [Math.round((x - pk[0][0]) * 100) / 100, Math.round((z - pk[0][1]) * 100) / 100]) }); T.add(g);
+    for (let u = 0.12; u < 0.3; u += 0.03) { const [x, z] = T.neben(u, SB_BREITE / 2 + 3); const [x2, z2] = T.neben(u + 0.03, SB_BREITE / 2 + 3); T.add({ typ: 'wand', art: 'zaun', x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, x2: Math.round(x2 * 10) / 10, z2: Math.round(z2 * 10) / 10 }); }
+    T.haus(-20, 60, 10, 8, 'holz', 'sattel'); T.haus(5, 70, 9, 8, 'stein', 'walm', 'sprossen');
+    T.baeume(['tanne', 'tanne', 'birke', 'laub'], 55);
+    liste.push(T.s);
+  }
+  return liste;
+}
+// Einmalig: die 4 Strecken anlegen und dem ersten Cup geben (fest erzeugt – bei jedem Spieler gleich)
+function stdCupAnlegen() {
+  if (C.stdCup1) return false;
+  C.stdCup1 = true;
+  const neu = stdCupStrecken();
+  for (const st of neu) if (!sbStrecken().some(x => x.id === st.id)) C.strecken.push(st);
+  const cups = sbCups();
+  let cup = cups.find(c => c.id === 'std-cup') || (cups[0] && !cups[0].strecken.length ? cups[0] : null);
+  if (!cup) { cup = { id: 'std-cup', name: 'Pilz-Cup', strecken: [] }; cups.unshift(cup); }
+  cup.strecken = neu.map(x => x.id);
+  return true;
+}
 
 // ================= Spielpaket =================
 const ZIELPFAD = { radioBild: 'assets/radio-bild', podest: 'assets/podest', schildNeu: 'assets/schild-neues-spiel', schildEinst: 'assets/schild-einstellungen', lobbyHintergrund: 'assets/lobby-hintergrund', rennmusik: 'assets/rennmusik', lobbymusik: 'assets/lobbymusik', controllerBild: 'assets/controller', intro: 'assets/intro', logo: 'assets/logo', titelbild: 'assets/hintergrund', figur: 'assets/figur', musik: 'assets/musik' };
@@ -7358,6 +7758,7 @@ $('#paketLaden').addEventListener('change', async e => {
   await pruefeAnmeldung();
   await ladeServerConfig();
   bereich = { ...STD_BEREICH, ...C.titelBereich };   // Laufbereich aus den geladenen Einstellungen
+  try { if (stdCupAnlegen() && istAdmin()) speichere(); } catch (e) { console.warn('Erster Cup', e); }
   if (serverDa && spielerAdmin) setTimeout(() => ghPruefen(true), 3000);
   // Spielfigur (große GLB) erst nach dem Start im Hintergrund vorbereiten
   setTimeout(() => spielfigurImHintergrund(), 1500);

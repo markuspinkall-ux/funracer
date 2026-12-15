@@ -106,6 +106,81 @@ function pruefeCharakter(c) {
   };
 }
 
+
+// ---------- Online-Rennen: Warteraum je Cup, dann gemeinsames Cup-Rennen. Fehlende Plätze bis 8 fahren KI-Fahrer. ----------
+// Jeder Spieler rechnet sein eigenes Kart und schickt Lage und Fortschritt; der „Host“ (erster Spieler) rechnet die KI.
+const RENNEN_MAX = 8, WARTEZEIT = 20000, LADEZEIT = 7000, ZWISCHENZEIT = 11000, NACH_ERSTEM = 45000, MAX_DAUER = 6 * 60000, ENDE_ZEIT = 25000, WEG_NACH = 8000;
+const PUNKTE_STD = [7, 5, 4, 3, 3, 2, 1, 0];
+function punkteTabelle() { const c = lies(path.join(ROOT, 'config.json'), {}); return Array.isArray(c.punkte) && c.punkte.length && c.punkte.every(n => typeof n === 'number') ? c.punkte : PUNKTE_STD; }
+const raeume = new Map();
+let raumNr = 0;
+function cupStrecken(cupId, vomSpieler) {
+  const cfg = lies(path.join(ROOT, 'config.json'), {});
+  const ids = new Set((cfg.strecken || []).map(x => x.id)), c = (cfg.cups || []).find(x => x.id === cupId);
+  const ausConfig = c && Array.isArray(c.strecken) ? c.strecken.filter(id => ids.has(id)) : [];
+  const liste = ausConfig.length ? ausConfig : (Array.isArray(vomSpieler) ? vomSpieler.filter(x => typeof x === 'string' && x.length < 60) : []);
+  return liste.slice(0, 4);
+}
+const aktiveSpieler = r => [...r.spieler.values()].filter(p => !p.weg);
+function hostVon(r) {
+  const reihe = r.teilnehmer ? r.teilnehmer.filter(t => t.mensch).map(t => r.spieler.get(t.id)) : [...r.spieler.values()];
+  const h = reihe.find(p => p && !p.weg);
+  return h ? h.id : null;
+}
+function streckeStart(r) {
+  r.phase = 'fahren'; r.start = Date.now() + LADEZEIT; r.ersterFertig = 0; r.kiDaten = {}; r.ergebnis = null;
+  for (const p of r.spieler.values()) { p.fertig = null; p.f = -1e9; p.s = null; }
+}
+function rennenLos(r) {
+  const menschen = aktiveSpieler(r).sort((a, b) => a.beitritt - b.beitritt);
+  r.teilnehmer = menschen.map(p => ({ id: p.id, name: p.name, fahrer: p.fahrer, mensch: true, punkte: 0 }));
+  for (let i = 0; r.teilnehmer.length < RENNEN_MAX; i++) r.teilnehmer.push({ id: 'ki' + i, name: null, fahrer: null, mensch: false, ki: i, punkte: 0 });
+  r.idx = 0;
+  streckeStart(r);
+  console.log(`Rennen ${r.id}: ${menschen.map(p => p.name).join(', ')} + ${RENNEN_MAX - menschen.length} KI`);
+}
+function streckeEnde(r) {
+  const liste = r.teilnehmer.map(t => {
+    if (t.mensch) { const p = r.spieler.get(t.id), weg = !p || p.weg; return { id: t.id, fertig: weg ? null : p.fertig, f: weg ? -1e12 : p.f, weg }; }
+    const k = r.kiDaten[t.id] || {};
+    return { id: t.id, fertig: k.fertig ?? null, f: k.f ?? -1e9 };
+  });
+  liste.sort((a, b) => (a.fertig != null && b.fertig != null) ? a.fertig - b.fertig : a.fertig != null ? -1 : b.fertig != null ? 1 : b.f - a.f);
+  const P = punkteTabelle();
+  liste.forEach((e, i) => { const t = r.teilnehmer.find(x => x.id === e.id); e.platz = i + 1; e.punkte = e.weg ? 0 : P[i] || 0; t.punkte += e.punkte; });
+  r.ergebnis = liste; r.phase = 'zwischen'; r.phaseBis = Date.now() + ZWISCHENZEIT;
+}
+function raumSchritt(r) {
+  const jetzt = Date.now();
+  for (const p of r.spieler.values()) if (!p.weg && jetzt - p.letzte > WEG_NACH) p.weg = true;
+  const aktiv = aktiveSpieler(r);
+  if (!aktiv.length) { raeume.delete(r.id); return; }
+  if (r.phase === 'warten') { if (aktiv.length >= RENNEN_MAX || jetzt - r.erstellt >= WARTEZEIT) rennenLos(r); }
+  else if (r.phase === 'fahren') {
+    const menschen = aktiv.filter(p => r.teilnehmer.some(t => t.id === p.id));
+    if (!menschen.length) { raeume.delete(r.id); return; }
+    if (menschen.every(p => p.fertig != null) || (r.ersterFertig && jetzt - r.ersterFertig > NACH_ERSTEM) || jetzt - r.start > MAX_DAUER) streckeEnde(r);
+  } else if (r.phase === 'zwischen' && jetzt >= r.phaseBis) {
+    if (r.idx + 1 < r.strecken.length) { r.idx++; streckeStart(r); } else { r.phase = 'ende'; r.phaseBis = jetzt + ENDE_ZEIT; }
+  } else if (r.phase === 'ende' && jetzt >= r.phaseBis) raeume.delete(r.id);
+}
+setInterval(() => { for (const r of [...raeume.values()]) raumSchritt(r); }, 1000);
+function raumAntwort(r, ich) {
+  const jetzt = Date.now(), host = hostVon(r), daten = {};
+  if (r.phase !== 'warten') {
+    for (const p of r.spieler.values()) if (p.id !== ich && !p.weg && p.s) daten[p.id] = { s: p.s, f: p.f, fertig: p.fertig };
+    if (host !== ich) for (const [id, k] of Object.entries(r.kiDaten || {})) daten[id] = k;
+  }
+  return {
+    jetzt, raum: r.id, cup: r.cup, phase: r.phase, start: r.start || 0, bis: r.phase === 'warten' ? r.erstellt + WARTEZEIT : r.phaseBis || 0,
+    idx: r.idx || 0, strecken: r.strecken, ich, host: host === ich,
+    wartend: r.phase === 'warten' ? aktiveSpieler(r).sort((a, b) => a.beitritt - b.beitritt).map(p => ({ name: p.name, fahrer: p.fahrer })) : undefined,
+    teilnehmer: r.teilnehmer ? r.teilnehmer.map(t => ({ ...t, weg: t.mensch ? !r.spieler.get(t.id) || r.spieler.get(t.id).weg : false })) : undefined,
+    daten, ergebnis: r.ergebnis || undefined
+  };
+}
+const zahlen = (a, n) => Array.isArray(a) && a.length <= n && a.every(x => typeof x === 'number' && Number.isFinite(x));
+
 function antworte(res, code, daten) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(daten));
@@ -113,7 +188,7 @@ function antworte(res, code, daten) {
 function koerper(req) {
   return new Promise((ok, fehler) => {
     let d = '';
-    req.on('data', c => { d += c; if (d.length > 10000) { fehler(new Error('zu groß')); req.destroy(); } });
+    req.on('data', c => { d += c; if (d.length > 20000) { fehler(new Error('zu groß')); req.destroy(); } });
     req.on('end', () => { try { ok(d ? JSON.parse(d) : {}); } catch (e) { fehler(e); } });
     req.on('error', fehler);
   });
@@ -256,6 +331,42 @@ async function api(befehl, req, res) {
     for (const [k, t] of online) if (t < grenze) online.delete(k);
     const namen = [...online.keys()].map(k => benutzer[k] && benutzer[k].name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'de'));
     return antworte(res, 200, { online: namen, chat: chatSeit(seit) });
+  }
+  if (befehl === 'rennen' && req.method === 'POST') {
+    const sitz = sitzungAus(req);
+    if (!sitz || !benutzer[sitz.schluessel]) return antworte(res, 401, { fehler: 'Für Online-Rennen bitte anmelden.' });
+    const ich = sitz.schluessel, b = await koerper(req);
+    online.set(ich, Date.now());
+    if (b.aktion === 'beitreten') {
+      for (const r of raeume.values()) { const p = r.spieler.get(ich); if (p) p.weg = true; }   // nur in einem Rennen gleichzeitig
+      const cup = String(b.cup || '').slice(0, 60), strecken = cupStrecken(cup, b.strecken);
+      if (!strecken.length) return antworte(res, 400, { fehler: 'In diesem Cup sind noch keine Strecken.' });
+      let r = [...raeume.values()].find(x => x.phase === 'warten' && x.cup === cup && aktiveSpieler(x).length < RENNEN_MAX);
+      if (!r) { r = { id: 'r' + (++raumNr) + Date.now().toString(36), cup, strecken, phase: 'warten', erstellt: Date.now(), spieler: new Map(), kiDaten: {} }; raeume.set(r.id, r); }
+      r.spieler.set(ich, { id: ich, name: benutzer[ich].name, fahrer: Math.max(0, Math.min(7, Math.round(Number(b.fahrer) || 0))), beitritt: Date.now(), letzte: Date.now(), weg: false, f: -1e9, fertig: null, s: null });
+      raumSchritt(r);
+      return antworte(res, 200, raumAntwort(r, ich));
+    }
+    const r = raeume.get(String(b.raum || ''));
+    const p = r && r.spieler.get(ich);
+    if (!r || !p || p.weg) return antworte(res, 404, { fehler: 'Dieses Rennen gibt es nicht mehr.' });
+    if (b.aktion === 'verlassen') { p.weg = true; raumSchritt(r); return antworte(res, 200, { ok: true }); }
+    p.letzte = Date.now();
+    if (r.phase === 'fahren') {
+      if (zahlen(b.s, 16)) p.s = b.s;
+      if (typeof b.f === 'number' && Number.isFinite(b.f)) p.f = b.f;
+      const laeuft = Date.now() - r.start > 8000;   // Zieldaten erst, wenn die Strecke wirklich läuft (nicht die der vorigen)
+      if (laeuft && p.fertig == null && typeof b.fertig === 'number' && b.fertig > 0) { p.fertig = b.fertig; if (!r.ersterFertig) r.ersterFertig = Date.now(); }
+      if (laeuft && hostVon(r) === ich && Array.isArray(b.ki)) for (const k of b.ki.slice(0, RENNEN_MAX)) {
+        if (!k || typeof k.id !== 'string' || !/^ki\d$/.test(k.id) || !zahlen(k.s, 16)) continue;
+        const alt = r.kiDaten[k.id] || {};
+        r.kiDaten[k.id] = { s: k.s, f: typeof k.f === 'number' ? k.f : alt.f, fertig: alt.fertig ?? (typeof k.fertig === 'number' && k.fertig > 0 ? k.fertig : null) };
+        if (r.kiDaten[k.id].fertig && !r.ersterFertig) r.ersterFertig = Date.now();
+      }
+    }
+    raumSchritt(r);
+    if (!raeume.has(r.id)) return antworte(res, 404, { fehler: 'Dieses Rennen ist vorbei.' });
+    return antworte(res, 200, raumAntwort(r, ich));
   }
   if (befehl === 'abmelden' && req.method === 'POST') {
     const s = sitzungAus(req);
