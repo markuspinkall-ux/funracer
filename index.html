@@ -2852,8 +2852,8 @@ function schildAuswaehlen(sd) {
 
 // ================= Fahrer & Karts (8 Plätze) =================
 const FAHRER_ANZAHL = 8;
-const EINGEBAUTE_FAHRER = { 0: 'standard/yebisu.glb', 1: 'standard/troll.glb', 2: 'standard/maki.glb', 3: 'standard/metti.glb' };
-const EINGEBAUTE_NAMEN = { 0: 'Yebisu', 1: 'Troll', 2: 'Maki', 3: 'Metti' };
+const EINGEBAUTE_FAHRER = { 0: 'standard/yebisu.glb', 1: 'standard/troll.glb', 2: 'standard/maki.glb', 3: 'standard/metti.glb', 4: 'standard/chris.glb' };
+const EINGEBAUTE_NAMEN = { 0: 'Yebisu', 1: 'Troll', 2: 'Maki', 3: 'Metti', 4: 'Chris der Brotmann' };
 function fahrerListe() {
   if (!Array.isArray(C.fahrer)) C.fahrer = [];
   for (let i = C.fahrer.length; i < FAHRER_ANZAHL; i++) C.fahrer.push({ name: EINGEBAUTE_NAMEN[i] || 'Fahrer ' + (i + 1), dreh: 0 });
