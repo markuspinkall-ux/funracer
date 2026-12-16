@@ -2885,7 +2885,8 @@ function fahrerListe() {
   const alleEingebauten = Object.values(EINGEBAUTE_NAMEN);
   for (let i = 0; i < FAHRER_ANZAHL; i++) {
     const soll = EINGEBAUT_JETZT[i] && EINGEBAUT_JETZT[i].name, f = C.fahrer[i];
-    if (soll && f.name === 'Fahrer ' + (i + 1)) f.name = soll;
+    // Standardname oder Name eines anderen eingebauten Fahrers (nach Platzwechsel) → richtiger Name
+    if (soll && (f.name === 'Fahrer ' + (i + 1) || (alleEingebauten.includes(f.name) && f.name !== soll))) f.name = soll;
     // Platz trägt noch den Namen eines eingebauten Fahrers, der woanders sitzt → Standardname zurück
     else if (!soll && alleEingebauten.includes(f.name)) f.name = 'Fahrer ' + (i + 1);
   }
