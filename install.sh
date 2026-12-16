@@ -40,6 +40,7 @@ else
   curl -fsSL "$REPO/standard/maki.glb" -o "$ZIEL/standard/maki.glb" || true
   curl -fsSL "$REPO/standard/metti.glb" -o "$ZIEL/standard/metti.glb" || true
   curl -fsSL "$REPO/standard/chris.glb" -o "$ZIEL/standard/chris.glb" || true
+  curl -fsSL "$REPO/standard/ungoll.glb" -o "$ZIEL/standard/ungoll.glb" || true
 fi
 mkdir -p "$ZIEL/data" "$ZIEL/assets"
 chown -R "$BENUTZER": "$ZIEL"
