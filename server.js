@@ -255,7 +255,13 @@ async function api(befehl, req, res) {
       if (req.method === 'POST') {
         try {
           const neu = await ghNeueste(), geaendert = [];
-          for (const f of UPDATE_DATEIEN) {
+          // Dateiliste aus der NEUEN server.js übernehmen – sonst kämen neue Dateien (z. B. neue Fahrer) erst beim zweiten Update
+          const liste = [...UPDATE_DATEIEN];
+          try {
+            const neuerServer = await ghDatei(neu.sha, 'server.js'), m = neuerServer && neuerServer.toString().match(/const UPDATE_DATEIEN = \[([^\]]*)\]/);
+            if (m) for (const [, f] of m[1].matchAll(/'([^']+)'/g)) if (/^[\w./-]+$/.test(f) && !f.split('/').some(t => t === '..' || t === '.' || t === '') && !liste.includes(f)) liste.push(f);
+          } catch (e) {}
+          for (const f of liste) {
             const buf = await ghDatei(neu.sha, f);
             if (!buf) continue;
             const ziel = path.join(ROOT, f);
@@ -343,7 +349,7 @@ async function api(befehl, req, res) {
       if (!strecken.length) return antworte(res, 400, { fehler: 'In diesem Cup sind noch keine Strecken.' });
       let r = [...raeume.values()].find(x => x.phase === 'warten' && x.cup === cup && aktiveSpieler(x).length < RENNEN_MAX);
       if (!r) { r = { id: 'r' + (++raumNr) + Date.now().toString(36), cup, strecken, phase: 'warten', erstellt: Date.now(), spieler: new Map(), kiDaten: {} }; raeume.set(r.id, r); }
-      r.spieler.set(ich, { id: ich, name: benutzer[ich].name, fahrer: Math.max(0, Math.min(7, Math.round(Number(b.fahrer) || 0))), beitritt: Date.now(), letzte: Date.now(), weg: false, f: -1e9, fertig: null, s: null });
+      r.spieler.set(ich, { id: ich, name: benutzer[ich].name, fahrer: Math.max(0, Math.min(FAHRER_MAX - 1, Math.round(Number(b.fahrer) || 0))), beitritt: Date.now(), letzte: Date.now(), weg: false, f: -1e9, fertig: null, s: null });
       raumSchritt(r);
       return antworte(res, 200, raumAntwort(r, ich));
     }
@@ -383,6 +389,7 @@ async function api(befehl, req, res) {
 const GITHUB_REPO = process.env.GITHUB_REPO || 'markuspinkall-ux/funracer';
 const GITHUB_ZWEIG = process.env.GITHUB_BRANCH || 'main';
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
+const FAHRER_MAX = 16;   // Fahrerplätze zur Auswahl (im Rennen fahren trotzdem höchstens RENNEN_MAX)
 const UPDATE_DATEIEN = ['index.html', 'server.js', 'start.sh', 'install.sh', 'standard/yebisu.glb', 'standard/troll.glb', 'standard/maki.glb', 'standard/metti.glb', 'standard/chris.glb', 'standard/ungoll.glb', 'standard/skybuero.glb', 'standard/mustang.glb', 'standard/bafti.glb'];
 const VERSION_DATEI = path.join(DATA, 'version.json');
 const ghKopf = () => ({ 'User-Agent': 'fun-racer-server', Accept: 'application/vnd.github+json', ...(GITHUB_TOKEN ? { Authorization: 'Bearer ' + GITHUB_TOKEN } : {}) });
